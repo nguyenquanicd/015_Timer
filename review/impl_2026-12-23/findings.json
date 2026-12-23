@@ -1,0 +1,151 @@
+{
+  "report": "review/impl_2026-12-23/REVIEW_TIMER_IMPL.md",
+  "findings": [
+    {
+      "id": "F-004",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec REQ-CNT-005 line 165; m_vlsit_timer.sv:1383",
+      "cells": [
+        "F-004",
+        "Major",
+        "spec REQ-CNT-005 line 165; m_vlsit_timer.sv:1383",
+        "FACT: Software cannot clear the counter, force an update or lock a multi-register update",
+        "Software không thể xóa counter, ép update hoặc khóa việc cập nhật nhiều register",
+        "Add a commit-hold bit and a self-clearing clear/update command to tmr_ctrl."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-007",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec §11.3 lines 584-607, §6.2 lines 300-326",
+      "cells": [
+        "F-007",
+        "Minor",
+        "spec §11.3 lines 584-607, §6.2 lines 300-326",
+        "FACT: No version register and no debug pause input",
+        "Không có version register và không có input pause cho debug",
+        "Add a read-only version/configuration register and a synchronized pause input with an enable bit."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-002",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec §13 lines 640-652, §17.1",
+      "cells": [
+        "F-002",
+        "Major",
+        "spec §13 lines 640-652, §17.1",
+        "FACT: No frequency target, SDC, CDC, RDC or synthesis evidence",
+        "Không có mục tiêu tần số, SDC, CDC, RDC và kết quả synthesis",
+        "Set a frequency target, then add an SDC with the bundled-data constraints and run CDC, RDC and synthesis."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-003",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec REQ-IF-005 line 197, §11.2; m_vlsit_timer_dma.sv:179",
+      "cells": [
+        "F-003",
+        "Major",
+        "spec REQ-IF-005 line 197, §11.2; m_vlsit_timer_dma.sv:179",
+        "FACT: The CPU cannot read captured timestamps",
+        "CPU không có cách đọc timestamp đã capture; chỉ DMA đọc được",
+        "Add one capture-data CSR per channel with read-to-pop, or a software ack bit for the stream. Decide which path owns the FIFO."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-008",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec REQ-OPM-005 line 192; m_vlsit_timer_channel.sv:248",
+      "cells": [
+        "F-008",
+        "Minor",
+        "spec REQ-OPM-005 line 192; m_vlsit_timer_channel.sv:248",
+        "FACT: The armed status is 1 for channels that cannot accept a trigger",
+        "Status armed bằng 1 cả với channel không thể nhận trigger",
+        "Report armed only when the channel is available, enabled and in one-pulse mode. Document that re-arm must follow the enable."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-001",
+      "severity": "Blocker",
+      "label": "FACT",
+      "locator": "verification/env/verificationtb_timer_dma_reqack.sv; spec §14.2 line 679",
+      "cells": [
+        "F-001",
+        "Blocker",
+        "verification/env/verificationtb_timer_dma_reqack.sv; spec §14.2 line 679",
+        "FACT: No evidence that the complete timer works",
+        "Không có bằng chứng nào cho thấy toàn bộ timer hoạt động đúng",
+        "Build a top-level testbench for TEST-001 to TEST-021 and run it for both widths and both clock profiles."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-005",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec §14.2 line 672, §19 lines 805-853, line 127",
+      "cells": [
+        "F-005",
+        "Minor",
+        "spec §14.2 line 672, §19 lines 805-853, line 127",
+        "FACT: The specification names modules, files and registers that do not exist",
+        "Đặc tả nêu tên module, file và register không tồn tại",
+        "Update sections 11.2, 14.2, 15.3 and 19 and the reference paths to the current RTL."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    },
+    {
+      "id": "F-006",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "rtl/filelist.f line 4; verification/env/verificationMakefile line 23; spec/rule_check_report.txt line 7",
+      "cells": [
+        "F-006",
+        "Minor",
+        "rtl/filelist.f line 4; verification/env/verificationMakefile line 23; spec/rule_check_report.txt line 7",
+        "FACT: Build files and status reports do not match the repository",
+        "File build và báo cáo trạng thái không khớp với repository",
+        "Add the common sources to the file list, repair both Makefiles, and regenerate the rule and lint reports from the current RTL."
+      ],
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": "",
+      "resolution": ""
+    }
+  ],
+  "matrix_rows": 56,
+  "matrix_non_match": 56
+}

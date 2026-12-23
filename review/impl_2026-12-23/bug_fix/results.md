@@ -1,0 +1,54 @@
+# Results of the bug fixes - m_vlsit_timer v0.22
+
+Date: 2026-12-24. Old RTL: commit b97f5fc. New RTL: working tree, not committed.
+Decision: the user asked to fix all bugs and to add the improvements, and selected the design options DEC-042 to DEC-044.
+
+## Before and after
+
+Configurations: A = 32-bit sync, B = 64-bit sync, C = 32-bit async, D = 64-bit async, all with 4 inputs and 4 outputs; E = 32-bit sync with 3 inputs and 2 outputs; F = 32-bit sync with 8 inputs and 8 outputs.
+
+| Bug | Test | Old RTL fails in | New RTL |
+|---|---|---|---|
+| PB-01, PB-02 | 1 | C, D | Pass in A to F |
+| PB-03 | 3 | A, C, E, F | Pass in A to F |
+| PB-04 | 4, 104 | A to F | Pass in A to F |
+| PB-05 | 5 | A to F | Pass in A to F |
+| PB-06 | 6, 106 | A to F | Pass in A to F |
+| PB-07 | 7 | A to F | Pass in A to F |
+| PB-08 | 8 | A, B, E, F | Pass in A to F |
+| PB-09 | Netlist (Yosys) | Output driven by a multiplexer | Output driven by a flop |
+| PB-10 | 10 | A to F | Pass in A to F |
+| PB-11 | 11 | A to F | Pass in A to F |
+| PB-12 | 12 | A to F | Pass in A to F |
+| PB-13 | 13 | E | Pass in E; not applicable in the others |
+| PB-14 | 14 | A to F | Pass in A to F |
+| PB-15 | 15 | A to F | Pass in A to F |
+| PB-16 | 16 | A to F | Pass in A to F |
+| PB-17 | 17 | A, B, E, F | Pass in A, B, E, F; not applicable to async |
+| PB-18 | 18 | A, B, E, F | Pass in A, B, E, F; not applicable to async |
+| Added functions | 20 to 28, 121 | Not present | Pass in A to F |
+
+Total on the new RTL: 159 pass, 0 fail, 9 not applicable. After this run only a comment in `m_vlsit_timer_dma.sv` changed; tests 1, 7, 8, 10, 16, 20, 27 and 28 then passed again in A and D.
+
+Notes on the evidence:
+
+- Icarus cannot compile two enum assignments of the old DMA block. The old RTL was simulated with these two lines written as `if/else`.
+- Test 8 had a wrong value for configuration E in the first version. The corrected test was run again on the old RTL in A and E, where it fails, and on the new RTL in A to F, where it passes.
+- The DMA block test passes with 32-bit records on the old and the new RTL. It does not support 64-bit records and fails in the same way on both.
+
+## Lint and rules
+
+| Check | Old RTL | New RTL |
+|---|---|---|
+| Verilator, errors | 0 | 0 |
+| Verilator, warnings in A / B / C / E | 43 / 41 / 42 / 43 | 43 / 41 / 42 / 43, none added |
+| VLSIT rule check, errors | 54 (51 COM-13, 3 R-100) | 52 (49 COM-13, 3 R-100) |
+
+COM-13 asks for one `if` chain per register, and R-100 for no parameter condition inside a register process. Both are structure rules. The remaining errors are in code that these fixes did not need to change.
+
+## Open items
+
+- Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.
+- Clock frequency target: a project decision.
+- The waveform figures were not redrawn. In them, timer outputs change one clock earlier than in v0.22, and WF-011 uses older signal names.
+- Independent period per channel: not included.

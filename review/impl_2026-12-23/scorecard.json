@@ -1,0 +1,229 @@
+{
+  "ip": "m_vlsit_timer",
+  "reviewed_spec": "015_Timer/spec/VLSIT_TIMER_HDS.md",
+  "date": "2026-12-23",
+  "areas": [
+    {
+      "id": "application_fit",
+      "weight": 1.0,
+      "score": 3,
+      "justification": "Fits capture and PWM use, but capture needs DMA (F-003)."
+    },
+    {
+      "id": "features",
+      "weight": 1.0,
+      "score": 3,
+      "justification": "Broad feature set; clear, forced update, version and pause are missing."
+    },
+    {
+      "id": "functions",
+      "weight": 1.5,
+      "score": 1,
+      "justification": "One critical and eight high or medium functional defects in the basic flows."
+    },
+    {
+      "id": "interfaces",
+      "weight": 1.5,
+      "score": 1,
+      "justification": "The async stream path returns wrong data and error."
+    },
+    {
+      "id": "clock_reset_cdc",
+      "weight": 1.5,
+      "score": 3,
+      "justification": "Sound structure by reading; reset mismatch in the sync profile and no CDC result."
+    },
+    {
+      "id": "parameters",
+      "weight": 1.0,
+      "score": 4,
+      "justification": "Defaults match; pair availability is not enforced."
+    },
+    {
+      "id": "data_representation",
+      "weight": 0.5,
+      "score": 3,
+      "justification": "Widths are defined; the PWM-input arithmetic ignores PERIOD."
+    },
+    {
+      "id": "asic_feasibility",
+      "weight": 1.5,
+      "score": 3,
+      "justification": "Synthesizable style; outputs are not registered."
+    },
+    {
+      "id": "sdc_timing",
+      "weight": 1.5,
+      "score": 1,
+      "justification": "No constraint, target or report."
+    },
+    {
+      "id": "area_power",
+      "weight": 1.0,
+      "score": 1,
+      "justification": "No number; only a structural proxy by this review."
+    },
+    {
+      "id": "performance",
+      "weight": 1.5,
+      "score": 2,
+      "justification": "Beats and wait states are stated; targets are TBD."
+    },
+    {
+      "id": "software_ease",
+      "weight": 1.0,
+      "score": 2,
+      "justification": "Restart, capture read and DMA start need workarounds."
+    },
+    {
+      "id": "dft",
+      "weight": 1.0,
+      "score": 3,
+      "justification": "Assigned to the SoC flow; no obstacle seen in the structure."
+    },
+    {
+      "id": "security_ras",
+      "weight": 1.0,
+      "score": 3,
+      "justification": "Error reaction is safe; overflow status is missing."
+    },
+    {
+      "id": "verification_quality",
+      "weight": 1.5,
+      "score": 1,
+      "justification": "One block testbench and no stored result."
+    },
+    {
+      "id": "documentation",
+      "weight": 0.5,
+      "score": 3,
+      "justification": "Good identifiers; stale module names."
+    },
+    {
+      "id": "integration_effort",
+      "weight": 1.0,
+      "score": 2,
+      "justification": "The file list and Makefiles do not work as delivered."
+    },
+    {
+      "id": "market_position",
+      "weight": 1.0,
+      "score": 2,
+      "justification": "Richer channels than DW_apb_timers, but not yet proven."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "area": "verification_quality",
+      "severity": "Blocker",
+      "label": "FACT",
+      "locator": "verification/env/verificationtb_timer_dma_reqack.sv; spec §14.2 line 679",
+      "title": "No evidence that the complete timer works",
+      "detail": "The repository has one testbench. It drives only the DMA block, at 32 bits and with one record. The specification itself says that no full-timer simulation was run. None of TEST-001 to TEST-021 has a full-timer testbench or a result log, and the scan found no simulation, CDC, RDC or synthesis report. PB-01 to PB-08 would each fail a simple directed test.",
+      "owner": "verification",
+      "action": "Build a top-level testbench for TEST-001 to TEST-021 and run it for both widths and both clock profiles.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-002",
+      "area": "sdc_timing",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec §13 lines 640-652, §17.1",
+      "title": "No frequency target, SDC, CDC, RDC or synthesis evidence",
+      "detail": "The timer frequency, area and power are TBD. No SDC file or CDC report exists, although the async profile has a bundled-data crossing that needs a delay constraint. Timing closure cannot be assessed.",
+      "owner": "SDC/timing",
+      "action": "Set a frequency target, then add an SDC with the bundled-data constraints and run CDC, RDC and synthesis.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-003",
+      "area": "software_ease",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec REQ-IF-005 line 197, §11.2; m_vlsit_timer_dma.sv:179",
+      "title": "The CPU cannot read captured timestamps",
+      "detail": "No CSR returns a captured value. The stream at 0x0200 is reserved for DMA, and its records are released only by the i_dma_cap_ack pin. Section 11.2 still tells software to drain timestamps through an APB data port. Records below cap_rec_cnt also stay in the queue with no way to read them.",
+      "owner": "specification",
+      "action": "Add one capture-data CSR per channel with read-to-pop, or a software ack bit for the stream. Decide which path owns the FIFO.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-004",
+      "area": "features",
+      "severity": "Major",
+      "label": "FACT",
+      "locator": "spec REQ-CNT-005 line 165; m_vlsit_timer.sv:1383",
+      "title": "Software cannot clear the counter, force an update or lock a multi-register update",
+      "detail": "PERIOD, prescaler and compare are separate APB writes. An update event between two writes commits only the first one, so a new period can run with the old duty for one cycle. No bit holds the commit until all writes are done. No bit clears the counter.",
+      "owner": "specification",
+      "action": "Add a commit-hold bit and a self-clearing clear/update command to tmr_ctrl.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-005",
+      "area": "documentation",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec §14.2 line 672, §19 lines 805-853, line 127",
+      "title": "The specification names modules, files and registers that do not exist",
+      "detail": "Section 14.2 lists m_vlsit_timer_irq and m_vlsit_timer_dma_record_queue. Section 19 also uses m_vlsit_timer_one_pulse, m_vlsit_timer_output, m_vlsit_timer_capture_timeout and m_vlsit_timer_csr. None of them is in rtl/. SVA-003 still describes DMA-330 signals that were removed in v0.19. Section 11.2 uses tmr_irq_raw, while the register is tmr_irq_raw0.",
+      "owner": "specification",
+      "action": "Update sections 11.2, 14.2, 15.3 and 19 and the reference paths to the current RTL.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-006",
+      "area": "integration_effort",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "rtl/filelist.f line 4; verification/env/verificationMakefile line 23; spec/rule_check_report.txt line 7",
+      "title": "Build files and status reports do not match the repository",
+      "detail": "The file list omits the 000_Common cells that the RTL instantiates (reset and toggle synchronizers). The verification Makefile points to a missing ../rtl folder and a missing testbench name, and both Makefiles use tool paths of another PC. README claims 28 verification files and 0 rule errors, but the stored rule report has 12 errors.",
+      "owner": "verification",
+      "action": "Add the common sources to the file list, repair both Makefiles, and regenerate the rule and lint reports from the current RTL.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-007",
+      "area": "features",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec §11.3 lines 584-607, §6.2 lines 300-326",
+      "title": "No version register and no debug pause input",
+      "detail": "The register map has no version or configuration register, so a driver cannot detect the channel count or the counter width. No input stops the counter while the CPU is halted by a debugger. DW_apb_timers has both functions (databook 5.1.9 and 2.3.8).",
+      "owner": "specification",
+      "action": "Add a read-only version/configuration register and a synchronized pause input with an enable bit.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    },
+    {
+      "id": "F-008",
+      "area": "software_ease",
+      "severity": "Minor",
+      "label": "FACT",
+      "locator": "spec REQ-OPM-005 line 192; m_vlsit_timer_channel.sv:248",
+      "title": "The armed status is 1 for channels that cannot accept a trigger",
+      "detail": "reg_opm_armed resets to 1 and is held at 1 while the channel is disabled, in another mode or not implemented. A software re-arm command that is written before the enable has no effect, because entry to the mode sets the flag again from sw_arm_en.",
+      "owner": "RTL",
+      "action": "Report armed only when the channel is available, enabled and in one-pulse mode. Document that re-arm must follow the enable.",
+      "engineer_confirmation": "Pending",
+      "engineer": "",
+      "date": ""
+    }
+  ]
+}

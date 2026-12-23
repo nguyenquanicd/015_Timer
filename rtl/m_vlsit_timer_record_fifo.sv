@@ -36,8 +36,7 @@ module m_vlsit_timer_record_fifo #(
 
   // Sticky overflow clear and status
   input  wire                        i_clear_overflow,
-  output logic                       o_overflow,
-  output logic                       o_overflow_event
+  output logic                       o_overflow
 );
 
   // FIFO controls and occupancy state
@@ -56,7 +55,6 @@ module m_vlsit_timer_record_fifo #(
   assign o_full        = w_fifo_full;
   assign o_level       = reg_level;
   assign o_overflow    = reg_overflow;
-  assign o_overflow_event = i_push & w_fifo_full;
   assign w_fifo_rst_n_sw = i_rst_n_timer & ~i_flush_clear;
 
   // Common FIFO storage and pointers implement the four-entry show-ahead queue.

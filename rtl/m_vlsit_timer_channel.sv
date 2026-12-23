@@ -94,6 +94,8 @@ module m_vlsit_timer_channel #(
   logic w_width_done;
   logic w_pwm_active;
   logic w_wave_output;
+  logic w_timer_out;
+  logic reg_timer_out;
 
   // Select configured capture and trigger edges.
   always_comb begin : p_com_edges
@@ -133,7 +135,9 @@ module m_vlsit_timer_channel #(
   assign w_width_done = (reg_opm_active_width == '0) |
                         ((reg_opm_elapsed + 1'b1) >= reg_opm_active_width);
   assign o_opm_busy   = (reg_fsm_opm_current_state != ENUM_ST_IDLE);
-  assign o_opm_armed  = reg_opm_armed;
+  // Armed reports that a trigger can be accepted now.
+  assign o_opm_armed  = reg_opm_armed & reg_opm_active_mode & i_timer_enable &
+                        (i_mode == LPARA_MODE_OPM[2:0]) & (reg_fsm_opm_current_state == ENUM_ST_IDLE);
   assign o_timeout_event = reg_timeout_event;
 
   // One-pulse next-state logic: a busy trigger is ignored and only an idle channel can accept one.
@@ -190,7 +194,10 @@ module m_vlsit_timer_channel #(
       reg_rearm_cmd_prev <= i_opm_rearm_cmd;
       reg_opm_active_mode <= i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]);
 
-      if (i_timer_enable & (i_mode == LPARA_MODE_CMP[2:0]) & o_compare_event) begin
+      // The compare output level starts at 0 each time the timer or the compare mode starts.
+      if (~i_timer_enable | (i_mode != LPARA_MODE_CMP[2:0])) begin
+        reg_compare_state <= 1'b0;
+      end else if (o_compare_event) begin
         case (i_cmp_action)
           LPARA_ACT_SET[1:0]: reg_compare_state <= 1'b1;
           LPARA_ACT_CLR[1:0]: reg_compare_state <= 1'b0;
@@ -199,9 +206,9 @@ module m_vlsit_timer_channel #(
         endcase
       end
 
-      casez ({~i_timer_enable | (i_mode != LPARA_MODE_CAP[2:0]) | ~i_timeout_enable |
-              (i_timeout_threshold == '0), o_capture_event,
-              ~reg_timeout_active & ~i_timeout_start_mode,
+      // Threshold 0 acts only at an interval start; a running interval keeps its latched value.
+      casez ({~i_timer_enable | (i_mode != LPARA_MODE_CAP[2:0]) | ~i_timeout_enable, o_capture_event,
+              ~reg_timeout_active & ~i_timeout_start_mode & (i_timeout_threshold != '0),
               reg_timeout_active & ~reg_timeout_expired & i_timer_tick})
         4'b1???: begin
           reg_timeout_elapsed      <= '0;
@@ -212,7 +219,7 @@ module m_vlsit_timer_channel #(
         4'b01??: begin
           reg_timeout_elapsed      <= '0;
           reg_timeout_active_value <= i_timeout_threshold;
-          reg_timeout_active       <= 1'b1;
+          reg_timeout_active       <= (i_timeout_threshold != '0);
           reg_timeout_expired      <= 1'b0;
         end
         4'b001?: begin
@@ -291,7 +298,7 @@ module m_vlsit_timer_channel #(
 
   // Apply mode waveform, polarity, idle level, and the physical output override in priority order.
   always_comb begin : p_com_output
-    o_timer_out = 1'b0;
+    w_timer_out = 1'b0;
     w_wave_output = i_idle_level;
     if (i_timer_enable) begin
       case (i_mode)
@@ -303,9 +310,18 @@ module m_vlsit_timer_channel #(
       endcase
     end
     if (i_force_enable)
-      o_timer_out = i_force_value;
+      w_timer_out = i_force_value;
     else
-      o_timer_out = w_wave_output;
+      w_timer_out = w_wave_output;
   end
+
+  // The pin comes from a flop, so comparator switching cannot reach it.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_timer_out
+    if (!i_rst_n_timer)
+      reg_timer_out <= 1'b0;
+    else
+      reg_timer_out <= w_timer_out;
+  end
+  assign o_timer_out = reg_timer_out;
 
 endmodule
