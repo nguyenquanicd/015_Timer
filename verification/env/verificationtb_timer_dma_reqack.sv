@@ -37,10 +37,18 @@ module tb_timer_dma_reqack;
   logic [2:0] q0, q1, r0, r1;
   logic cap_req_s, cap_burst_s, cap_clr_s, cmp_req_s, cmp_burst_s, cmp_clr_s;
 
+  // Variables for the ref argument of wait_cond; a port-driven signal is a net in Icarus Verilog.
+  logic v_cap_clr_done, v_cap_req, v_cmp_clr_done, v_cmp_req;
+  always_comb v_cap_clr_done = cap_clr_done;
+  always_comb v_cap_req = cap_req;
+  always_comb v_cmp_clr_done = cmp_clr_done;
+  always_comb v_cmp_req = cmp_req;
+
   m_vlsit_timer_dma #(.PARA_COUNTER_WIDTH(TB_WIDTH), .PARA_OUTPUT_COUNT(4)) dut (
     .i_clk_timer(clk), .i_rst_n_timer(rst_n),
     .i_cap_valid(cap_valid), .i_cap_head(cap_head), .i_cap_level(cap_level),
     .i_cap_flush_busy(flush_busy), .o_cap_pop(cap_pop), .o_cap_flush_clear(flush_clear),
+    .i_cap_en(1'b1), .i_cmp_en(1'b1), .o_cmp_overflow_event(),
     .i_cap_record_cfg(cap_cfg), .i_cmp_record_cfg(cmp_cfg), .i_update_event(update_event),
     .o_dma_cap_req(cap_req), .i_dma_cap_ack(cap_ack), .o_dma_cmp_req(cmp_req), .i_dma_cmp_ack(cmp_ack),
     .i_cap_clr(cap_clr), .i_cmp_clr(cmp_clr), .o_cap_clr_done(cap_clr_done), .o_cmp_clr_done(cmp_clr_done),
@@ -107,7 +115,7 @@ module tb_timer_dma_reqack;
     // ---- Capture burst of one record, normal completion
     cap_head = {32'h0000_0003, {(TB_WIDTH){1'b0}}} | 64'h1234;
     cap_valid = 1'b1; cap_level = 3'd1;
-    wait_cond("cap: req rises when one record is available", 5, cap_req, 1'b1);
+    wait_cond("cap: req rises when one record is available", 5, v_cap_req, 1'b1);
     tick(2);
     check("cap: req held while ack is low", cap_req);
     stream_beat(1'b0, 16'h0200, 32'h0, e, d);
@@ -126,7 +134,7 @@ module tb_timer_dma_reqack;
     // ---- Early ack: nothing read yet
     ev0 = err_events;
     cap_head = 64'h1; cap_valid = 1'b1; cap_level = 3'd1;
-    wait_cond("cap: req rises (early-ack case)", 5, cap_req, 1'b1);
+    wait_cond("cap: req rises (early-ack case)", 5, v_cap_req, 1'b1);
     tick(3);
     cap_ack = 1'b1;
     tick(2);
@@ -139,7 +147,7 @@ module tb_timer_dma_reqack;
     cap_clr = 1'b1;
     tick(1);
     check("cap: clear busy", cap_clr_s);
-    wait_cond("cap: clear done pulse", 12, cap_clr_done, 1'b1);
+    wait_cond("cap: clear done pulse", 12, v_cap_clr_done, 1'b1);
     tick(1);
     cap_clr = 1'b0;
     tick(2);
@@ -152,11 +160,11 @@ module tb_timer_dma_reqack;
     check("cap: spurious ack raises error event", err_events == ev0 + 1);
     cap_ack = 1'b0;
     cap_clr = 1'b1;
-    wait_cond("cap: spurious ack recovery done", 12, cap_clr_done, 1'b1);
+    wait_cond("cap: spurious ack recovery done", 12, v_cap_clr_done, 1'b1);
     tick(1); cap_clr = 1'b0; tick(3);
 
     // ---- Compare burst of one record, normal completion
-    wait_cond("cmp: req rises when staging is empty", 5, cmp_req, 1'b1);
+    wait_cond("cmp: req rises when staging is empty", 5, v_cmp_req, 1'b1);
     stream_beat(1'b1, 16'h0204, 32'h0000_0001, e, d);
     check("cmp: tag beat ok", !e);
     stream_beat(1'b1, 16'h0204, 32'h0000_0100, e, d);
@@ -174,7 +182,7 @@ module tb_timer_dma_reqack;
 
     // ---- Compare early ack (tag written, value missing)
     ev0 = err_events;
-    wait_cond("cmp: req rises (early-ack case)", 8, cmp_req, 1'b1);
+    wait_cond("cmp: req rises (early-ack case)", 8, v_cmp_req, 1'b1);
     stream_beat(1'b1, 16'h0204, 32'h0000_0001, e, d);
     tick(1);
     cmp_ack = 1'b1;
@@ -183,7 +191,7 @@ module tb_timer_dma_reqack;
     cmp_ack = 1'b0;
     // clear while ERR
     cmp_clr = 1'b1;
-    wait_cond("cmp: clear done pulse", 8, cmp_clr_done, 1'b1);
+    wait_cond("cmp: clear done pulse", 8, v_cmp_clr_done, 1'b1);
     tick(1); cmp_clr = 1'b0; tick(2);
     check("cmp: new request after clear", cmp_req);
 
@@ -192,7 +200,7 @@ module tb_timer_dma_reqack;
     tick(1);
     stream_beat(1'b1, 16'h0204, 32'h0000_0001, e, d);
     check("cmp: stream refused while clear busy", e);
-    wait_cond("cmp: clear done (second)", 8, cmp_clr_done, 1'b1);
+    wait_cond("cmp: clear done (second)", 8, v_cmp_clr_done, 1'b1);
     tick(1); cmp_clr = 1'b0; tick(2);
 
     $display("TB %s (%0d errors)", errors == 0 ? "PASS" : "FAIL", errors);

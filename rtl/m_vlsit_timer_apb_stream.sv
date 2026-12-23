@@ -56,7 +56,6 @@ module m_vlsit_timer_apb_stream #(
   logic [LPARA_ADDR_W+LPARA_DATA_W+4:0] reg_payload_apb;
   logic reg_req_toggle_apb;
   logic reg_apb_pending;
-  logic [LPARA_DATA_W:0] reg_response_apb;
   logic w_apb_access;
   logic w_async_apb_done;
   logic w_stream_ready_timer;
@@ -80,8 +79,11 @@ module m_vlsit_timer_apb_stream #(
   assign o_req_timer = (PARA_ASYNC == 32'd1) ? w_timer_req_pending : w_apb_access;
   assign o_pready_apb = (PARA_ASYNC == 32'd1) ? w_async_apb_done :
                         (i_stream_sel_apb ? w_stream_ready_timer : 1'b0);
-  assign o_prdata_apb = (PARA_ASYNC == 32'd1) ? reg_response_apb[LPARA_DATA_W:1] : i_rdata_timer;
-  assign o_pslverr_apb = (PARA_ASYNC == 32'd1) ? reg_response_apb[0] : i_error_timer;
+
+  // The timer side holds {data, error} from its acknowledge toggle until the next request, so the
+  // response is stable when the synchronized toggle arrives and belongs to the same beat.
+  assign o_prdata_apb = (PARA_ASYNC == 32'd1) ? reg_response_timer[LPARA_DATA_W:1] : i_rdata_timer;
+  assign o_pslverr_apb = (PARA_ASYNC == 32'd1) ? reg_response_timer[0] : i_error_timer;
 
   // Synchronize only the handshake toggles; bundled data remains stable until acknowledgement.
   m_vlsit_afifo_cell_sync #(
@@ -110,7 +112,6 @@ module m_vlsit_timer_apb_stream #(
       reg_payload_apb <= '0;
       reg_req_toggle_apb <= 1'b0;
       reg_apb_pending <= 1'b0;
-      reg_response_apb <= '0;
     end else begin
       if (!w_apb_access)
         reg_apb_pending <= 1'b0;
@@ -118,11 +119,6 @@ module m_vlsit_timer_apb_stream #(
         reg_payload_apb <= {i_pwrite_apb, i_paddr_apb, i_pwdata_apb, i_pstrb_apb};
         reg_req_toggle_apb <= ~reg_req_toggle_apb;
         reg_apb_pending <= 1'b1;
-      end
-      if (w_async_apb_done) begin
-        reg_response_apb <= reg_response_timer;
-        if (i_psel_apb & ~i_penable_apb)
-          reg_apb_pending <= 1'b0;
       end
     end
   end
@@ -136,7 +132,7 @@ module m_vlsit_timer_apb_stream #(
     end else if (PARA_ASYNC == 32'd1) begin
       if (w_timer_req_pending & w_stream_ready_timer) begin
         reg_timer_req_seen <= w_req_toggle_timer_sync;
-        reg_response_timer <= {i_error_timer, i_rdata_timer};
+        reg_response_timer <= {i_rdata_timer, i_error_timer};
         reg_ack_toggle_timer <= w_req_toggle_timer_sync;
       end
     end

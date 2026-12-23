@@ -12,7 +12,7 @@ README này dẫn tới các tài liệu đặc tả chính và giải thích ch
 
 ## CSR and register artifacts / Tài liệu CSR và thanh ghi
 
-- [m_timer_CSR_async_v0.19.xlsx](m_timer_CSR_async_v0.19.xlsx) — Editable CSR/register map workbook. / Workbook CSR/bản đồ thanh ghi có thể chỉnh sửa.
+- [m_timer_CSR_async_v0.20.xlsx](m_timer_CSR_async_v0.20.xlsx) — Editable CSR/register map workbook. / Workbook CSR/bản đồ thanh ghi có thể chỉnh sửa.
 - [csr/CSR_GENERATED.md](csr/CSR_GENERATED.md) — CSR/register description or source artifact. / Mô tả hoặc tệp nguồn CSR/thanh ghi.
 
 ## Block diagrams and key figures / Sơ đồ khối và hình chính

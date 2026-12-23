@@ -1,0 +1,58 @@
+# Project      : Timer IP
+# Author       : Nguyen Quan (user)
+# Date         : 2026-12-24
+# Description  : Constraint template of m_vlsit_timer (specification v0.22).
+#
+# The clock periods and the IO budget are project decisions. Set these variables before you
+# source this file; the script stops when a period is missing.
+#   TIMER_ASYNC      1 when PARA_ASYNC=1, otherwise 0
+#   APB_PERIOD       period of i_clk_apb
+#   TIMER_PERIOD     period of i_clk_timer (used only when TIMER_ASYNC is 1)
+#   IO_FRACTION      part of the period used outside the IP; default 0.6
+# This file was not run in a timing tool. Check that every get_cells call finds its registers
+# after synthesis, because a tool can rename or merge them.
+
+if {![info exists TIMER_ASYNC]} { error "Set TIMER_ASYNC to 0 or 1" }
+if {![info exists APB_PERIOD]}  { error "Set APB_PERIOD" }
+if {![info exists IO_FRACTION]} { set IO_FRACTION 0.6 }
+
+# ---------------------------------------------------------------- clocks
+if {$TIMER_ASYNC} {
+  if {![info exists TIMER_PERIOD]} { error "Set TIMER_PERIOD" }
+  create_clock -name CLK_APB   -period $APB_PERIOD   [get_ports i_clk_apb]
+  create_clock -name CLK_TIMER -period $TIMER_PERIOD [get_ports i_clk_timer]
+  set tmr_clk CLK_TIMER
+  set tmr_per $TIMER_PERIOD
+} else {
+  # Both ports are the same physical net.
+  create_clock -name CLK_APB -period $APB_PERIOD [get_ports {i_clk_apb i_clk_timer}]
+  set tmr_clk CLK_APB
+  set tmr_per $APB_PERIOD
+}
+
+# ---------------------------------------------------------------- interfaces
+set apb_in  [get_ports {i_psel_apb i_penable_apb i_pwrite_apb i_paddr_apb[*] i_pwdata_apb[*] i_pstrb_apb[*] i_pprot_apb[*]}]
+set apb_out [get_ports {o_pready_apb o_prdata_apb[*] o_pslverr_apb}]
+set_input_delay  [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_in
+set_output_delay [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_out
+set_input_delay  [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {i_dma_cap_ack i_dma_cmp_ack}]
+set_output_delay [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {o_dma_cap_req o_dma_cmp_req o_irq_timer o_timer_ch[*]}]
+
+# Asynchronous inputs: each one ends at a synchronizer cell.
+set_false_path -from [get_ports {i_capture_ch[*] i_dbg_halt i_rst_n_apb i_rst_n_timer}]
+
+# ---------------------------------------------------------------- clock crossings (PARA_ASYNC=1)
+# Do not use set_clock_groups or a false path between the clocks: the data buses below are
+# qualified by a synchronized request, so their delay needs a limit. The two-stage synchronizer
+# gives the data at least one destination period more than the request.
+if {$TIMER_ASYNC} {
+  # APB to timer: stream payload and CSR address, data and strobes; request bits.
+  set a2t [get_cells -hierarchical -regexp {.*(reg_payload_apb|reg_req_toggle_apb|reg_rd_req|reg_wr_req|reg_addr|reg_wdata|reg_wstrb)(_reg)?(\[[0-9]+\])?}]
+  set_max_delay $TIMER_PERIOD -from $a2t -to [get_clocks CLK_TIMER]
+  set_false_path -hold -from $a2t -to [get_clocks CLK_TIMER]
+
+  # Timer to APB: stream response (drives PRDATA and PSLVERR directly), CSR read data, acknowledges.
+  set t2a [get_cells -hierarchical -regexp {.*(reg_response_timer|reg_ack_toggle_timer|reg_rdata|reg_rd_req_reg_dly|reg_wr_req_reg_dly)(_reg)?(\[[0-9]+\])?}]
+  set_max_delay $APB_PERIOD -from $t2a -to [get_clocks CLK_APB]
+  set_false_path -hold -from $t2a -to [get_clocks CLK_APB]
+}

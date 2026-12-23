@@ -47,18 +47,21 @@ module m_vlsit_timer_capture_fifo #(
   logic w_fifo_rd_en;
   logic w_fifo_rst_n_sw;
   logic w_push_accept;
+  logic w_flushing;
   logic w_pop_accept;
   logic w_overflow_event;
   logic [LPARA_OCC_W-1:0] reg_level;
   logic reg_overrun;
 
   // FIFO acceptance is restricted so a full FIFO always keeps the four oldest timestamps.
-  assign w_push_accept    = i_push & ~w_fifo_full;
+  // An edge during a DMA clear is dropped with the flushed records and is not an overrun.
+  assign w_flushing       = i_flush_clear | o_flush_busy;
+  assign w_push_accept    = i_push & ~w_fifo_full & ~w_flushing;
   assign w_pop_accept     = i_pop & ~w_fifo_empty;
   assign w_fifo_wr_en     = w_push_accept;
   assign w_fifo_rd_en     = w_pop_accept;
   assign w_fifo_rst_n_sw  = i_rst_n_timer & ~i_flush_clear;
-  assign w_overflow_event = i_push & w_fifo_full;
+  assign w_overflow_event = i_push & w_fifo_full & ~w_flushing;
   assign o_valid          = ~w_fifo_empty;
   assign o_full           = w_fifo_full;
   assign o_level          = reg_level;

@@ -35,7 +35,9 @@ module m_vlsit_timer_dma #(
   output logic                        o_cap_pop,
   output logic                        o_cap_flush_clear,
 
-  // DMA record-count configuration and timer boundary
+  // DMA enables, record-count configuration and timer boundary
+  input  wire                         i_cap_en,
+  input  wire                         i_cmp_en,
   input  wire  [1:0]                  i_cap_record_cfg,
   input  wire  [1:0]                  i_cmp_record_cfg,
   input  wire                         i_update_event,
@@ -67,6 +69,7 @@ module m_vlsit_timer_dma #(
   output logic [2:0]                  o_update_batch_count,
   output logic [4*LPARA_RECORD_W-1:0] o_update_batch_data,
   output logic                        o_dma_error_event,
+  output logic                        o_cmp_overflow_event,
 
   // DMA and reservation state for the CSR status register
   output logic [2:0]                  o_cap_queue_level,
@@ -159,11 +162,12 @@ module m_vlsit_timer_dma #(
   assign w_cap_cfg_records = {1'b0, i_cap_record_cfg} + 3'd1;
   assign w_cmp_cfg_records = {1'b0, i_cmp_record_cfg} + 3'd1;
 
-  // A new burst starts only from idle, with no clear requested, no ack still high from the DMA,
-  // and (capture) enough complete records or (compare/update) an empty staging area.
-  assign w_cap_request = ~reg_cap_active & ~reg_cap_copying & ~reg_cap_filled &
+  // A new burst starts only when its group is enabled, from idle, with no clear requested, no
+  // ack still high from the DMA, and (capture) enough complete records or (compare/update) an
+  // empty staging area.
+  assign w_cap_request = i_cap_en & ~reg_cap_active & ~reg_cap_copying & ~reg_cap_filled &
                          ~i_dma_cap_ack & (i_cap_level >= w_cap_cfg_records);
-  assign w_cmp_request = ~reg_cmp_active & ~reg_cmp_batch_valid & ~i_dma_cmp_ack;
+  assign w_cmp_request = i_cmp_en & ~reg_cmp_active & ~reg_cmp_batch_valid & ~i_dma_cmp_ack;
   assign w_cap_ack_spurious = i_dma_cap_ack & ~reg_cap_ack_d;
   assign w_cmp_ack_spurious = i_dma_cmp_ack & ~reg_cmp_ack_d;
   assign w_cap_start = (reg_fsm_cap_current_state == ENUM_ST_DMA_IDLE) & ~i_cap_clr &
@@ -276,6 +280,10 @@ module m_vlsit_timer_dma #(
         w_stream_ready = 1'b1;
         w_stream_error = 1'b1;
       end
+      // A read that arrives while the reserved records are copied waits for at most four clocks.
+      (w_cap_stream_access & ~i_stream_write & reg_cap_copying): begin
+        w_stream_ready = 1'b0;
+      end
       w_cap_stream_access: begin
         w_stream_ready = 1'b1;
         if (i_stream_write | ~reg_cap_filled | w_capture_stream_done |
@@ -310,6 +318,12 @@ module m_vlsit_timer_dma #(
   assign w_cap_stream_handshake = w_cap_stream_access & w_stream_ready & ~w_stream_error;
   assign w_cmp_stream_handshake = w_cmp_stream_access & w_stream_ready & ~w_stream_error;
 
+  // A compare/update write is an overflow when all configured slots hold records or when the
+  // committed batch still waits for the update boundary.
+  assign o_cmp_overflow_event = w_cmp_stream_access & i_stream_write & (i_stream_wstrb == 4'hf) &
+                                ~w_cap_clr_busy & ~w_cmp_clr_busy &
+                                (reg_cmp_active ? ~w_compare_stream_room : reg_cmp_batch_valid);
+
   // Capture handshake transitions: req is held until ack; a clear request has priority.
   always_comb begin : p_com_cap_nxt
     w_fsm_cap_nxt_state = reg_fsm_cap_current_state;
@@ -323,10 +337,12 @@ module m_vlsit_timer_dma #(
         endcase
       end
       ENUM_ST_DMA_REQ: begin
-        if (i_cap_clr)
-          w_fsm_cap_nxt_state = ENUM_ST_DMA_CLEAR;
-        else if (i_dma_cap_ack)
-          w_fsm_cap_nxt_state = w_cap_ack_good ? ENUM_ST_DMA_WAITLOW : ENUM_ST_DMA_ERR;
+        casez ({i_cap_clr, i_dma_cap_ack, w_cap_ack_good})
+          3'b1??:  w_fsm_cap_nxt_state = ENUM_ST_DMA_CLEAR;
+          3'b011:  w_fsm_cap_nxt_state = ENUM_ST_DMA_WAITLOW;
+          3'b010:  w_fsm_cap_nxt_state = ENUM_ST_DMA_ERR;
+          default: w_fsm_cap_nxt_state = ENUM_ST_DMA_REQ;
+        endcase
       end
       ENUM_ST_DMA_WAITLOW: begin
         if (i_cap_clr)
@@ -462,10 +478,12 @@ module m_vlsit_timer_dma #(
         endcase
       end
       ENUM_ST_DMA_REQ: begin
-        if (i_cmp_clr)
-          w_fsm_cmp_nxt_state = ENUM_ST_DMA_CLEAR;
-        else if (i_dma_cmp_ack)
-          w_fsm_cmp_nxt_state = w_cmp_ack_good ? ENUM_ST_DMA_WAITLOW : ENUM_ST_DMA_ERR;
+        casez ({i_cmp_clr, i_dma_cmp_ack, w_cmp_ack_good})
+          3'b1??:  w_fsm_cmp_nxt_state = ENUM_ST_DMA_CLEAR;
+          3'b011:  w_fsm_cmp_nxt_state = ENUM_ST_DMA_WAITLOW;
+          3'b010:  w_fsm_cmp_nxt_state = ENUM_ST_DMA_ERR;
+          default: w_fsm_cmp_nxt_state = ENUM_ST_DMA_REQ;
+        endcase
       end
       ENUM_ST_DMA_WAITLOW: begin
         if (i_cmp_clr)
@@ -547,7 +565,6 @@ module m_vlsit_timer_dma #(
                 reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
               end else begin
                 reg_cmp_invalid <= 1'b1;
-                reg_cmp_error_event <= 1'b1;
               end
               reg_cmp_received <= reg_cmp_received + 1'b1;
               reg_cmp_beat_index <= '0;
@@ -560,14 +577,12 @@ module m_vlsit_timer_dma #(
               reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
             end else begin
               reg_cmp_invalid <= 1'b1;
-              reg_cmp_error_event <= 1'b1;
             end
             reg_cmp_received <= reg_cmp_received + 1'b1;
             reg_cmp_beat_index <= '0;
           end
           default: begin
             reg_cmp_invalid <= 1'b1;
-            reg_cmp_error_event <= 1'b1;
           end
         endcase
       end
@@ -579,7 +594,8 @@ module m_vlsit_timer_dma #(
         reg_cmp_batch_valid <= 1'b1;
         reg_cmp_active <= 1'b0;
       end
-      // Protocol error: ack before the burst is complete, or ack with no request.
+      // Protocol error: ack before the burst is complete, ack with an invalid record, or ack with
+      // no request. An invalid record is only marked when it is written and reported here once.
       if (((reg_fsm_cmp_current_state == ENUM_ST_DMA_REQ) & ~i_cmp_clr & i_dma_cmp_ack & ~w_cmp_ack_good) |
           ((reg_fsm_cmp_current_state == ENUM_ST_DMA_IDLE) & ~i_cmp_clr & w_cmp_ack_spurious)) begin
         reg_cmp_error_event <= 1'b1;

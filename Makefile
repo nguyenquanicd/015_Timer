@@ -1,8 +1,9 @@
 # 015_Timer - RTL lint, rule check and regression.
 # Run with GNU make (MSYS2/Git Bash on Windows). OSS CAD Suite is used for Verilator/slang/iverilog.
-PY       ?= C:/Users/PC/AppData/Local/Programs/Python/Python312/python.exe
-SKILL    ?= C:/Users/PC/.dsh/skills/vlsit-rtl-generator/scripts
-OSSCAD   ?= C:/Tools/oss-cad-suite
+PY       ?= python
+SKILL    ?= $(HOME)/.claude/skills/vlsit-rtl-generator/scripts
+# Folder of OSS CAD Suite; leave it empty when the tools are already on PATH.
+OSSCAD   ?=
 
 # Put OSS CAD Suite bin/ and lib/ on PATH so iverilog/vvp find their DLLs.
 ifneq ($(strip $(OSSCAD)),)
@@ -20,13 +21,16 @@ FLIST    := rtl/filelist.f
 TOP      := m_vlsit_timer
 TB_TOP   := tb_timer_dma_reqack
 TB_SRCS  := ../verification/env/verificationtb_timer_dma_reqack.sv
+# Work folder of the simulations
+BUILD    ?= build
 
-.PHONY: help lint rule verify
+.PHONY: help lint rule verify dma
 
 help:
 	@echo "make lint    - Verilator lint of $(FLIST)"
 	@echo "make rule    - VLSIT RTL rule check (v2)"
-	@echo "make verify  - compile + run the testbench (iverilog)"
+	@echo "make verify  - top-level tests in six configurations (iverilog)"
+	@echo "make dma     - DMA block test, 32-bit records (iverilog)"
 
 lint:
 	$(PY) $(SKILL)/vlsit_lint_rtl.py lint $(FLIST) --top $(TOP) --tool verilator
@@ -35,6 +39,9 @@ rule:
 	$(PY) $(SKILL)/vlsit_rtl_check.py check rtl
 
 verify:
-	@mkdir -p build
-	cd rtl && $(IVERILOG) -g2012 -s $(TB_TOP) -o ../build/sim.vvp -f filelist.f $(TB_SRCS)
-	$(VVP) build/sim.vvp
+	$(PY) verification/env/run_timer_top.py --work $(BUILD)/top
+
+dma:
+	@mkdir -p $(BUILD)
+	cd rtl && $(IVERILOG) -g2012 -s $(TB_TOP) -o $(abspath $(BUILD))/dma.vvp m_vlsit_timer_dma.sv $(TB_SRCS)
+	$(VVP) -n $(BUILD)/dma.vvp

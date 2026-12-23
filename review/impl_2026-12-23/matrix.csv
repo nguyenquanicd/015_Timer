@@ -1,0 +1,57 @@
+requirement,rql_module,rtl_location,test_or_property,status,comment
+REQ-CAP-001,m_vlsit_timer_input_filter,m_vlsit_timer_input_filter.sv:42,none run,not verified,F-001
+REQ-CAP-002,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:99,none run,not verified,F-001
+REQ-CAP-003,m_vlsit_timer_input_filter,m_vlsit_timer_input_filter.sv:52,none run,not verified,F-001
+REQ-CAP-004,m_vlsit_timer_capture_fifo,m_vlsit_timer_capture_fifo.sv:67,none run,not verified,F-001
+REQ-CAP-005,m_vlsit_timer_capture_fifo,m_vlsit_timer_capture_fifo.sv:62,none run,mismatch,PB-14
+REQ-CAP-006,m_vlsit_timer_pwm_input,m_vlsit_timer_pwm_input.sv:108,none run,mismatch,PB-06
+REQ-CAP-007,m_vlsit_timer,m_vlsit_timer.sv:2219,none run,not verified,F-001
+REQ-CAP-008,m_vlsit_timer_pwm_input,m_vlsit_timer_pwm_input.sv:122,none run,mismatch,PB-06
+REQ-CAP-009,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:212,none run,not verified,F-001
+REQ-CAP-010,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:224,none run,not verified,F-001
+REQ-CAP-011,m_vlsit_timer_pwm_input,m_vlsit_timer_pwm_input.sv:107,none run,not verified,F-001
+REQ-CAP-012,m_vlsit_timer_pwm_input,m_vlsit_timer_pwm_input.sv:112,none run,not verified,F-001
+REQ-CLK-001,m_vlsit_timer,m_vlsit_timer.sv:36,none run,not verified,F-002
+REQ-CLK-002,m_vlsit_timer,m_vlsit_timer.sv:28,none run,not verified,F-002
+REQ-CNT-001,m_vlsit_timer_counter,m_vlsit_timer_counter.sv:51,none run,not verified,F-001
+REQ-CNT-002,m_vlsit_timer_counter,m_vlsit_timer_counter.sv:46,none run,mismatch,PB-05
+REQ-CNT-003,m_vlsit_timer_counter,m_vlsit_timer_counter.sv:55,none run,not verified,F-001
+REQ-CNT-004,m_vlsit_timer_counter,m_vlsit_timer_counter.sv:45,none run,not verified,F-001
+REQ-CNT-005,m_vlsit_timer_counter;m_vlsit_timer_timing_stage,m_vlsit_timer_counter.sv:74,none run,mismatch,PB-04
+REQ-DMA-001,m_vlsit_timer,m_vlsit_timer.sv:58,none run,not verified,F-001
+REQ-DMA-002,m_vlsit_timer,m_vlsit_timer.sv:2203,none run,mismatch,PB-07
+REQ-DMA-003,m_vlsit_timer_dma,m_vlsit_timer_dma.sv:285,none run,not verified,F-001
+REQ-DMA-004,m_vlsit_timer_dma,m_vlsit_timer_dma.sv:314,none run,not verified,F-001
+REQ-DMA-005,m_vlsit_timer_dma,m_vlsit_timer_dma.sv:529,none run,mismatch,PB-08
+REQ-DMA-006,m_vlsit_timer,m_vlsit_timer.sv:2450,none run,not implemented,PB-10
+REQ-DMA-007,m_vlsit_timer_dma,m_vlsit_timer_dma.sv:166,none run,mismatch,PB-08
+REQ-DMA-008,m_vlsit_timer_dma,m_vlsit_timer_dma.sv:550,none run,mismatch,PB-16
+REQ-FUNC-001,m_vlsit_timer_counter,m_vlsit_timer.sv:1383,none run,not verified,F-001
+REQ-FUNC-002,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:123,none run,not verified,F-001
+REQ-IF-001,m_vlsit_timer,m_vlsit_timer.sv:41,none run,not verified,F-001
+REQ-IF-002,m_vlsit_csr_timer,m_vlsit_csr_timer.sv:1685,none run,not verified,F-001
+REQ-IF-003,m_vlsit_timer_apb_stream,m_vlsit_timer_apb_stream.sv:139,none run,mismatch,"PB-01, PB-02"
+REQ-IF-004,m_vlsit_csr_timer;m_vlsit_timer,m_vlsit_timer.sv:1289,none run,not verified,F-001
+REQ-IF-005,SoC access control,m_vlsit_timer.sv:598,none run,not verified,F-003
+REQ-INT-001,m_vlsit_timer,m_vlsit_timer.sv:2316,none run,not verified,F-001
+REQ-INT-002,m_vlsit_timer,m_vlsit_timer.sv:2478,none run,not verified,F-001
+REQ-INT-003,m_vlsit_csr_timer,m_vlsit_csr_timer.sv:3418,none run,not verified,F-001
+REQ-OC-001,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:125,none run,mismatch,PB-05
+REQ-OC-002,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:193,none run,mismatch,PB-05
+REQ-OPM-001,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:128,none run,not verified,F-001
+REQ-OPM-002,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:131,none run,not verified,F-001
+REQ-OPM-003,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:142,none run,not verified,F-001
+REQ-OPM-004,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:268,none run,not verified,F-001
+REQ-OPM-005,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:248,none run,mismatch,F-008
+REQ-OUT-001,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:298,none run,not verified,F-001
+REQ-OUT-002,m_vlsit_timer,m_vlsit_timer.sv:1901,none run,mismatch,PB-12
+REQ-OUT-003,m_vlsit_timer,m_vlsit_timer.sv:1901,none run,mismatch,PB-12
+REQ-PARAM-001,m_vlsit_timer,m_vlsit_timer.sv:2235,none run,mismatch,PB-13
+REQ-PARAM-002,m_vlsit_timer,m_vlsit_timer.sv:1299,none run,mismatch,PB-03
+REQ-PWM-001,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:284,none run,not verified,F-001
+REQ-PWM-002,m_vlsit_timer_timing_stage,m_vlsit_timer_timing_stage.sv:80,none run,not verified,F-001
+REQ-PWM-003,m_vlsit_timer,m_vlsit_timer.sv:1390,none run,not verified,F-001
+REQ-RESET-001,m_vlsit_timer,m_vlsit_timer.sv:585,none run,not verified,F-002
+REQ-RESET-002,m_vlsit_csr_timer,m_vlsit_csr_timer.sv:1638,none run,mismatch,PB-18
+REQ-TIME-001,m_vlsit_timer_timing_stage,m_vlsit_timer_timing_stage.sv:47,none run,not verified,F-001
+REQ-TIME-002,m_vlsit_timer_channel,m_vlsit_timer_channel.sv:202,none run,mismatch,PB-15
