@@ -70,6 +70,29 @@ Found during the cleanup and also present in the first v0.22 release. In `m_vlsi
 - Timeout and one-pulse width have no top-level test of this case; they use the same block.
 - After the fix: 171 pass, 0 fail, 9 not applicable in six configurations. The rule check and lint results do not change.
 
+## Shorter paths for the 600 MHz target
+
+| Path | Change |
+|---|---|
+| Counter end of period to update and reload | The end-of-period and prescaler results are registered one clock ahead. The DMA update decode no longer waits for the update event |
+| One-pulse and timeout compares | An equality test without a carry chain (`m_vlsit_timer_inc_match`) replaces the add and magnitude compare |
+| Choice of the next capture FIFO | The choice is registered, made from the FIFO levels one clock ahead |
+| APB pins to the DMA stream logic, same-clock build | The APB SETUP phase loads the request into flops |
+| Timeout start and restart (second round) | A zero flag is stored with each timing value, so no wide zero test follows the start logic |
+| DMA update into the counter (second round) | A zero flag moves with each DMA record |
+| DMA stream checks (second round) | Capture and compare beats have separate accept conditions; the redundant word counter was removed |
+| Capture FIFO choice after a DMA clear (second round) | Two searches run in parallel and the queue state selects one |
+| Compare value to the output pin (second round) | The wide compare drives only the last selection |
+
+Depth estimate after the first round, 32-bit build (Yosys, generic two-input gates, speed-optimized mapping): the longest path went from 34 to 21 levels, and the register inputs and outputs above 16 levels from 1,999 of 10,811 to 569 of 10,926. In the 64-bit asynchronous build they went from 38 to 23 levels and from 3,725 to 1,087. The guide value is 16 levels for 600 MHz. The second round changes the paths that remained above it; the depth after that round is not measured yet. This is an estimate, not a timing result.
+
+Interface timing and register behavior do not change:
+
+- Counter, channel and DMA block: proven identical to the previous RTL by Yosys temporal induction at 32 and 64 bits. Deliberately broken copies were not accepted.
+- Whole IP: 24 random runs next to the previous RTL (32-bit, 64-bit with 8 channels, 32-bit asynchronous), all outputs compared at every clock, no difference. The metastability model was off in these runs.
+- Regression: 171 pass, 0 fail, 9 not applicable in six configurations. Lint warnings are unchanged; the rule check has 0 errors and 137 warnings.
+- Test 14 found a lost capture in a first version of the FIFO choice, and the random runs found a different record order in the second version. Both were corrected before these results. The proofs, the random runs and the regression were run on the final RTL.
+
 ## Open items
 
 - Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.

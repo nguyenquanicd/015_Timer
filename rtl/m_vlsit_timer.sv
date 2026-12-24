@@ -1185,7 +1185,7 @@ module m_vlsit_timer #(
   logic [7:0] w_trigger_falling;
   logic [7:0] w_opm_accept;
   logic [7:0] w_timeout_start_event;
-  logic [7:0] w_capture_fifo_valid;
+  logic [7:0] w_unused_capture_valid;
   logic [7:0] w_capture_fifo_overflow_event;
   logic [7:0] w_capture_fifo_pop;
   logic [7:0] w_capture_fifo_flush_busy;
@@ -1200,6 +1200,14 @@ module m_vlsit_timer #(
   logic [PARA_COUNTER_WIDTH-1:0] w_timeout_active [7:0];
   logic [PARA_COUNTER_WIDTH-1:0] w_timeout_pending [7:0];
   logic [7:0] w_timeout_pending_valid;
+  logic w_unused_period_active_zero;
+  logic w_period_pending_zero;
+  logic [7:0] w_unused_cmp_act_zero;
+  logic [7:0] w_unused_cmp_pend_zero;
+  logic [7:0] w_timeout_active_zero;
+  logic [7:0] w_timeout_pending_zero;
+  logic [7:0] w_unused_width_act_zero;
+  logic [7:0] w_unused_width_pend_zero;
   logic [PARA_COUNTER_WIDTH-1:0] w_opm_width_active [7:0];
   logic [PARA_COUNTER_WIDTH-1:0] w_opm_width_pending [7:0];
   logic [7:0] w_opm_width_pending_valid;
@@ -1232,6 +1240,10 @@ module m_vlsit_timer #(
   logic [15:0] reg_wr_addr_dly;
   logic [15:0] reg_psc_pending_value;
   logic reg_psc_pending;
+  logic reg_psc_pending_zero;
+  logic [3:0] w_dma_update_batch_zero;
+  logic w_dma_period_zero;
+  logic w_dma_prescale_zero;
   logic [15:0] w_prescale_shadow;
   logic w_prescale_commit;
   logic [PARA_COUNTER_WIDTH-1:0] w_unused_period_active;
@@ -1251,6 +1263,17 @@ module m_vlsit_timer #(
   logic [2:0] reg_arb_rr_pointer;
   logic [2:0] w_arb_sel;
   logic [7:0] w_arb_pop;
+  logic [7:0] w_arb_ready_hold;
+  logic [7:0] w_arb_ready_move;
+  logic [2:0] w_arb_sel_hold;
+  logic [2:0] w_arb_sel_move;
+  logic [2:0] w_arb_after_sel;
+  logic w_arb_found_hold;
+  logic w_arb_found_move;
+  logic reg_arb_valid;
+  logic [2:0] reg_arb_sel;
+  logic [2:0] w_arb_start;
+  logic w_arb_clear;
   logic w_stream_req_timer;
   logic w_stream_write_timer;
   logic [15:0] w_stream_addr_timer;
@@ -1282,13 +1305,17 @@ module m_vlsit_timer #(
   logic [2:0] w_dma_update_batch_count;
   logic [4*LPARA_RECORD_W-1:0] w_dma_update_batch_data;
   logic [7:0] w_dma_compare_update;
+  logic [7:0] w_dma_compare_sel;
   logic [7:0] w_dma_width_update;
+  logic [7:0] w_dma_width_sel;
   logic [8*PARA_COUNTER_WIDTH-1:0] w_dma_compare_value_flat;
   logic [8*PARA_COUNTER_WIDTH-1:0] w_dma_width_value_flat;
   logic [PARA_COUNTER_WIDTH-1:0] w_dma_period_value;
   logic w_dma_period_update;
+  logic w_dma_period_sel;
   logic [15:0] w_dma_prescale_value;
   logic w_dma_prescale_update;
+  logic w_dma_prescale_sel;
   logic [4:0] w_dma_tag;
   logic [PARA_COUNTER_WIDTH-1:0] w_dma_value;
 
@@ -1416,22 +1443,26 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_period_value),
     .o_active_value   (w_unused_period_active),
     .o_pending_value  (w_period_pending),
-    .o_pending_valid  (w_period_pending_valid)
+    .o_pending_valid  (w_period_pending_valid),
+    .o_active_zero    (w_unused_period_active_zero),
+    .o_pending_zero   (w_period_pending_zero)
   );
 
   // Prescaler shadow activates on the same boundary as PERIOD and compare/PWM shadows.
-  assign w_prescale_shadow = w_dma_prescale_update ? w_dma_prescale_value[15:0] :
+  assign w_prescale_shadow = w_dma_prescale_sel ? w_dma_prescale_value[15:0] :
                              reg_psc_pending_value;
-  assign w_prescale_commit = w_commit_event & (reg_psc_pending | w_dma_prescale_update);
+  assign w_prescale_commit = w_commit_event & (reg_psc_pending | w_dma_prescale_sel);
   always_ff @(posedge i_clk_timer, negedge w_rst_n_timer) begin : p_ff_prescale_stage
     if (!w_rst_n_timer) begin
       reg_psc_pending_value <= '0;
+      reg_psc_pending_zero <= 1'b1;
       reg_psc_pending <= 1'b0;
     end else begin
       if (w_commit_event && (reg_psc_pending || w_dma_prescale_update))
         reg_psc_pending <= 1'b0;
       if (reg_wr_en_dly && (reg_wr_addr_dly == 16'h000c)) begin
         reg_psc_pending_value <= w_o_prescale_psc;
+        reg_psc_pending_zero <= (w_o_prescale_psc == '0);
         reg_psc_pending <= 1'b1;
       end
     end
@@ -1445,9 +1476,11 @@ module m_vlsit_timer #(
     .i_dir_down        (w_o_ctrl_dir_down),
     .i_load_cmd        (w_o_ctrl_load),
     .i_halt            (w_dbg_halt_sync & w_o_ctrl_dbg_en),
-    .i_period_shadow   (w_dma_period_update ? w_dma_period_value : w_period_pending),
+    .i_period_shadow   (w_dma_period_sel ? w_dma_period_value : w_period_pending),
     .i_prescale_shadow (w_prescale_shadow),
-    .i_period_commit   (w_commit_event & (w_period_pending_valid | w_dma_period_update)),
+    .i_period_shadow_zero (w_dma_period_sel ? w_dma_period_zero : w_period_pending_zero),
+    .i_prescale_shadow_zero (w_dma_prescale_sel ? w_dma_prescale_zero : reg_psc_pending_zero),
+    .i_period_commit   (w_commit_event & (w_period_pending_valid | w_dma_period_sel)),
     .i_prescale_commit (w_prescale_commit),
     .o_count           (w_counter),
     .o_run             (w_timer_run),
@@ -1478,7 +1511,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[0] = ({1'b0, w_ch_trigger_sel[0]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[0]] : 1'b0;
   assign w_trigger_falling[0] = ({1'b0, w_ch_trigger_sel[0]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[0]] : 1'b0;
   assign w_opm_accept[0] = w_channel_available[0] & w_timer_run & (w_ch_mode[0] == 3'd4) & ~w_opm_busy[0] & w_opm_armed[0] & (((w_ch_edge_sel[0] == 2'd0) & w_trigger_rising[0]) | ((w_ch_edge_sel[0] == 2'd1) & w_trigger_falling[0]) | ((w_ch_edge_sel[0] == 2'd2) & (w_trigger_rising[0] | w_trigger_falling[0])));
-  assign w_timeout_start_event[0] = w_capture_event[0] | (w_timer_run & w_channel_available[0] & (w_ch_mode[0] == 3'd1) & ~w_ch_timeout_start[0] & (w_timeout_pending_valid[0] | (w_timeout_active[0] == '0)));
+  assign w_timeout_start_event[0] = w_capture_event[0] | (w_timer_run & w_channel_available[0] & (w_ch_mode[0] == 3'd1) & ~w_ch_timeout_start[0] & (w_timeout_pending_valid[0] | w_timeout_active_zero[0]));
   assign w_ch_out_pol[1] = w_o_ch1_cfg_out_pol;
   assign w_ch_idle_level[1] = w_o_ch1_cfg_idle_level;
   assign w_ch_force_en[1] = w_o_ch1_cfg_force_en;
@@ -1493,7 +1526,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[1] = ({1'b0, w_ch_trigger_sel[1]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[1]] : 1'b0;
   assign w_trigger_falling[1] = ({1'b0, w_ch_trigger_sel[1]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[1]] : 1'b0;
   assign w_opm_accept[1] = w_channel_available[1] & w_timer_run & (w_ch_mode[1] == 3'd4) & ~w_opm_busy[1] & w_opm_armed[1] & (((w_ch_edge_sel[1] == 2'd0) & w_trigger_rising[1]) | ((w_ch_edge_sel[1] == 2'd1) & w_trigger_falling[1]) | ((w_ch_edge_sel[1] == 2'd2) & (w_trigger_rising[1] | w_trigger_falling[1])));
-  assign w_timeout_start_event[1] = w_capture_event[1] | (w_timer_run & w_channel_available[1] & (w_ch_mode[1] == 3'd1) & ~w_ch_timeout_start[1] & (w_timeout_pending_valid[1] | (w_timeout_active[1] == '0)));
+  assign w_timeout_start_event[1] = w_capture_event[1] | (w_timer_run & w_channel_available[1] & (w_ch_mode[1] == 3'd1) & ~w_ch_timeout_start[1] & (w_timeout_pending_valid[1] | w_timeout_active_zero[1]));
   assign w_ch_out_pol[2] = w_o_ch2_cfg_out_pol;
   assign w_ch_idle_level[2] = w_o_ch2_cfg_idle_level;
   assign w_ch_force_en[2] = w_o_ch2_cfg_force_en;
@@ -1508,7 +1541,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[2] = ({1'b0, w_ch_trigger_sel[2]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[2]] : 1'b0;
   assign w_trigger_falling[2] = ({1'b0, w_ch_trigger_sel[2]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[2]] : 1'b0;
   assign w_opm_accept[2] = w_channel_available[2] & w_timer_run & (w_ch_mode[2] == 3'd4) & ~w_opm_busy[2] & w_opm_armed[2] & (((w_ch_edge_sel[2] == 2'd0) & w_trigger_rising[2]) | ((w_ch_edge_sel[2] == 2'd1) & w_trigger_falling[2]) | ((w_ch_edge_sel[2] == 2'd2) & (w_trigger_rising[2] | w_trigger_falling[2])));
-  assign w_timeout_start_event[2] = w_capture_event[2] | (w_timer_run & w_channel_available[2] & (w_ch_mode[2] == 3'd1) & ~w_ch_timeout_start[2] & (w_timeout_pending_valid[2] | (w_timeout_active[2] == '0)));
+  assign w_timeout_start_event[2] = w_capture_event[2] | (w_timer_run & w_channel_available[2] & (w_ch_mode[2] == 3'd1) & ~w_ch_timeout_start[2] & (w_timeout_pending_valid[2] | w_timeout_active_zero[2]));
   assign w_ch_out_pol[3] = w_o_ch3_cfg_out_pol;
   assign w_ch_idle_level[3] = w_o_ch3_cfg_idle_level;
   assign w_ch_force_en[3] = w_o_ch3_cfg_force_en;
@@ -1523,7 +1556,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[3] = ({1'b0, w_ch_trigger_sel[3]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[3]] : 1'b0;
   assign w_trigger_falling[3] = ({1'b0, w_ch_trigger_sel[3]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[3]] : 1'b0;
   assign w_opm_accept[3] = w_channel_available[3] & w_timer_run & (w_ch_mode[3] == 3'd4) & ~w_opm_busy[3] & w_opm_armed[3] & (((w_ch_edge_sel[3] == 2'd0) & w_trigger_rising[3]) | ((w_ch_edge_sel[3] == 2'd1) & w_trigger_falling[3]) | ((w_ch_edge_sel[3] == 2'd2) & (w_trigger_rising[3] | w_trigger_falling[3])));
-  assign w_timeout_start_event[3] = w_capture_event[3] | (w_timer_run & w_channel_available[3] & (w_ch_mode[3] == 3'd1) & ~w_ch_timeout_start[3] & (w_timeout_pending_valid[3] | (w_timeout_active[3] == '0)));
+  assign w_timeout_start_event[3] = w_capture_event[3] | (w_timer_run & w_channel_available[3] & (w_ch_mode[3] == 3'd1) & ~w_ch_timeout_start[3] & (w_timeout_pending_valid[3] | w_timeout_active_zero[3]));
   assign w_ch_out_pol[4] = w_o_ch4_cfg_out_pol;
   assign w_ch_idle_level[4] = w_o_ch4_cfg_idle_level;
   assign w_ch_force_en[4] = w_o_ch4_cfg_force_en;
@@ -1538,7 +1571,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[4] = ({1'b0, w_ch_trigger_sel[4]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[4]] : 1'b0;
   assign w_trigger_falling[4] = ({1'b0, w_ch_trigger_sel[4]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[4]] : 1'b0;
   assign w_opm_accept[4] = w_channel_available[4] & w_timer_run & (w_ch_mode[4] == 3'd4) & ~w_opm_busy[4] & w_opm_armed[4] & (((w_ch_edge_sel[4] == 2'd0) & w_trigger_rising[4]) | ((w_ch_edge_sel[4] == 2'd1) & w_trigger_falling[4]) | ((w_ch_edge_sel[4] == 2'd2) & (w_trigger_rising[4] | w_trigger_falling[4])));
-  assign w_timeout_start_event[4] = w_capture_event[4] | (w_timer_run & w_channel_available[4] & (w_ch_mode[4] == 3'd1) & ~w_ch_timeout_start[4] & (w_timeout_pending_valid[4] | (w_timeout_active[4] == '0)));
+  assign w_timeout_start_event[4] = w_capture_event[4] | (w_timer_run & w_channel_available[4] & (w_ch_mode[4] == 3'd1) & ~w_ch_timeout_start[4] & (w_timeout_pending_valid[4] | w_timeout_active_zero[4]));
   assign w_ch_out_pol[5] = w_o_ch5_cfg_out_pol;
   assign w_ch_idle_level[5] = w_o_ch5_cfg_idle_level;
   assign w_ch_force_en[5] = w_o_ch5_cfg_force_en;
@@ -1553,7 +1586,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[5] = ({1'b0, w_ch_trigger_sel[5]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[5]] : 1'b0;
   assign w_trigger_falling[5] = ({1'b0, w_ch_trigger_sel[5]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[5]] : 1'b0;
   assign w_opm_accept[5] = w_channel_available[5] & w_timer_run & (w_ch_mode[5] == 3'd4) & ~w_opm_busy[5] & w_opm_armed[5] & (((w_ch_edge_sel[5] == 2'd0) & w_trigger_rising[5]) | ((w_ch_edge_sel[5] == 2'd1) & w_trigger_falling[5]) | ((w_ch_edge_sel[5] == 2'd2) & (w_trigger_rising[5] | w_trigger_falling[5])));
-  assign w_timeout_start_event[5] = w_capture_event[5] | (w_timer_run & w_channel_available[5] & (w_ch_mode[5] == 3'd1) & ~w_ch_timeout_start[5] & (w_timeout_pending_valid[5] | (w_timeout_active[5] == '0)));
+  assign w_timeout_start_event[5] = w_capture_event[5] | (w_timer_run & w_channel_available[5] & (w_ch_mode[5] == 3'd1) & ~w_ch_timeout_start[5] & (w_timeout_pending_valid[5] | w_timeout_active_zero[5]));
   assign w_ch_out_pol[6] = w_o_ch6_cfg_out_pol;
   assign w_ch_idle_level[6] = w_o_ch6_cfg_idle_level;
   assign w_ch_force_en[6] = w_o_ch6_cfg_force_en;
@@ -1568,7 +1601,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[6] = ({1'b0, w_ch_trigger_sel[6]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[6]] : 1'b0;
   assign w_trigger_falling[6] = ({1'b0, w_ch_trigger_sel[6]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[6]] : 1'b0;
   assign w_opm_accept[6] = w_channel_available[6] & w_timer_run & (w_ch_mode[6] == 3'd4) & ~w_opm_busy[6] & w_opm_armed[6] & (((w_ch_edge_sel[6] == 2'd0) & w_trigger_rising[6]) | ((w_ch_edge_sel[6] == 2'd1) & w_trigger_falling[6]) | ((w_ch_edge_sel[6] == 2'd2) & (w_trigger_rising[6] | w_trigger_falling[6])));
-  assign w_timeout_start_event[6] = w_capture_event[6] | (w_timer_run & w_channel_available[6] & (w_ch_mode[6] == 3'd1) & ~w_ch_timeout_start[6] & (w_timeout_pending_valid[6] | (w_timeout_active[6] == '0)));
+  assign w_timeout_start_event[6] = w_capture_event[6] | (w_timer_run & w_channel_available[6] & (w_ch_mode[6] == 3'd1) & ~w_ch_timeout_start[6] & (w_timeout_pending_valid[6] | w_timeout_active_zero[6]));
   assign w_ch_out_pol[7] = w_o_ch7_cfg_out_pol;
   assign w_ch_idle_level[7] = w_o_ch7_cfg_idle_level;
   assign w_ch_force_en[7] = w_o_ch7_cfg_force_en;
@@ -1583,7 +1616,7 @@ module m_vlsit_timer #(
   assign w_trigger_rising[7] = ({1'b0, w_ch_trigger_sel[7]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_rising[w_ch_trigger_sel[7]] : 1'b0;
   assign w_trigger_falling[7] = ({1'b0, w_ch_trigger_sel[7]} < PARA_CAPTURE_COUNT[3:0]) ? w_filter_falling[w_ch_trigger_sel[7]] : 1'b0;
   assign w_opm_accept[7] = w_channel_available[7] & w_timer_run & (w_ch_mode[7] == 3'd4) & ~w_opm_busy[7] & w_opm_armed[7] & (((w_ch_edge_sel[7] == 2'd0) & w_trigger_rising[7]) | ((w_ch_edge_sel[7] == 2'd1) & w_trigger_falling[7]) | ((w_ch_edge_sel[7] == 2'd2) & (w_trigger_rising[7] | w_trigger_falling[7])));
-  assign w_timeout_start_event[7] = w_capture_event[7] | (w_timer_run & w_channel_available[7] & (w_ch_mode[7] == 3'd1) & ~w_ch_timeout_start[7] & (w_timeout_pending_valid[7] | (w_timeout_active[7] == '0)));
+  assign w_timeout_start_event[7] = w_capture_event[7] | (w_timer_run & w_channel_available[7] & (w_ch_mode[7] == 3'd1) & ~w_ch_timeout_start[7] & (w_timeout_pending_valid[7] | w_timeout_active_zero[7]));
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_0 (
     .i_clk_timer      (i_clk_timer),
     .i_rst_n_timer    (w_rst_n_timer),
@@ -1595,7 +1628,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[0*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[0]),
     .o_pending_value  (w_unused_compare_pending[0]),
-    .o_pending_valid  (w_unused_compare_pending_valid[0])
+    .o_pending_valid  (w_unused_compare_pending_valid[0]),
+    .o_active_zero    (w_unused_cmp_act_zero[0]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[0])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_0 (
     .i_clk_timer      (i_clk_timer),
@@ -1608,7 +1643,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[0]),
     .o_pending_value  (w_timeout_pending[0]),
-    .o_pending_valid  (w_timeout_pending_valid[0])
+    .o_pending_valid  (w_timeout_pending_valid[0]),
+    .o_active_zero    (w_timeout_active_zero[0]),
+    .o_pending_zero   (w_timeout_pending_zero[0])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_0 (
     .i_clk_timer      (i_clk_timer),
@@ -1621,7 +1658,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[0*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[0]),
     .o_pending_value  (w_opm_width_pending[0]),
-    .o_pending_valid  (w_opm_width_pending_valid[0])
+    .o_pending_valid  (w_opm_width_pending_valid[0]),
+    .o_active_zero    (w_unused_width_act_zero[0]),
+    .o_pending_zero   (w_unused_width_pend_zero[0])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_1 (
     .i_clk_timer      (i_clk_timer),
@@ -1634,7 +1673,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[1*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[1]),
     .o_pending_value  (w_unused_compare_pending[1]),
-    .o_pending_valid  (w_unused_compare_pending_valid[1])
+    .o_pending_valid  (w_unused_compare_pending_valid[1]),
+    .o_active_zero    (w_unused_cmp_act_zero[1]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[1])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_1 (
     .i_clk_timer      (i_clk_timer),
@@ -1647,7 +1688,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[1]),
     .o_pending_value  (w_timeout_pending[1]),
-    .o_pending_valid  (w_timeout_pending_valid[1])
+    .o_pending_valid  (w_timeout_pending_valid[1]),
+    .o_active_zero    (w_timeout_active_zero[1]),
+    .o_pending_zero   (w_timeout_pending_zero[1])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_1 (
     .i_clk_timer      (i_clk_timer),
@@ -1660,7 +1703,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[1*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[1]),
     .o_pending_value  (w_opm_width_pending[1]),
-    .o_pending_valid  (w_opm_width_pending_valid[1])
+    .o_pending_valid  (w_opm_width_pending_valid[1]),
+    .o_active_zero    (w_unused_width_act_zero[1]),
+    .o_pending_zero   (w_unused_width_pend_zero[1])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_2 (
     .i_clk_timer      (i_clk_timer),
@@ -1673,7 +1718,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[2*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[2]),
     .o_pending_value  (w_unused_compare_pending[2]),
-    .o_pending_valid  (w_unused_compare_pending_valid[2])
+    .o_pending_valid  (w_unused_compare_pending_valid[2]),
+    .o_active_zero    (w_unused_cmp_act_zero[2]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[2])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_2 (
     .i_clk_timer      (i_clk_timer),
@@ -1686,7 +1733,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[2]),
     .o_pending_value  (w_timeout_pending[2]),
-    .o_pending_valid  (w_timeout_pending_valid[2])
+    .o_pending_valid  (w_timeout_pending_valid[2]),
+    .o_active_zero    (w_timeout_active_zero[2]),
+    .o_pending_zero   (w_timeout_pending_zero[2])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_2 (
     .i_clk_timer      (i_clk_timer),
@@ -1699,7 +1748,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[2*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[2]),
     .o_pending_value  (w_opm_width_pending[2]),
-    .o_pending_valid  (w_opm_width_pending_valid[2])
+    .o_pending_valid  (w_opm_width_pending_valid[2]),
+    .o_active_zero    (w_unused_width_act_zero[2]),
+    .o_pending_zero   (w_unused_width_pend_zero[2])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_3 (
     .i_clk_timer      (i_clk_timer),
@@ -1712,7 +1763,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[3*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[3]),
     .o_pending_value  (w_unused_compare_pending[3]),
-    .o_pending_valid  (w_unused_compare_pending_valid[3])
+    .o_pending_valid  (w_unused_compare_pending_valid[3]),
+    .o_active_zero    (w_unused_cmp_act_zero[3]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[3])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_3 (
     .i_clk_timer      (i_clk_timer),
@@ -1725,7 +1778,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[3]),
     .o_pending_value  (w_timeout_pending[3]),
-    .o_pending_valid  (w_timeout_pending_valid[3])
+    .o_pending_valid  (w_timeout_pending_valid[3]),
+    .o_active_zero    (w_timeout_active_zero[3]),
+    .o_pending_zero   (w_timeout_pending_zero[3])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_3 (
     .i_clk_timer      (i_clk_timer),
@@ -1738,7 +1793,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[3*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[3]),
     .o_pending_value  (w_opm_width_pending[3]),
-    .o_pending_valid  (w_opm_width_pending_valid[3])
+    .o_pending_valid  (w_opm_width_pending_valid[3]),
+    .o_active_zero    (w_unused_width_act_zero[3]),
+    .o_pending_zero   (w_unused_width_pend_zero[3])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_4 (
     .i_clk_timer      (i_clk_timer),
@@ -1751,7 +1808,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[4*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[4]),
     .o_pending_value  (w_unused_compare_pending[4]),
-    .o_pending_valid  (w_unused_compare_pending_valid[4])
+    .o_pending_valid  (w_unused_compare_pending_valid[4]),
+    .o_active_zero    (w_unused_cmp_act_zero[4]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[4])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_4 (
     .i_clk_timer      (i_clk_timer),
@@ -1764,7 +1823,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[4]),
     .o_pending_value  (w_timeout_pending[4]),
-    .o_pending_valid  (w_timeout_pending_valid[4])
+    .o_pending_valid  (w_timeout_pending_valid[4]),
+    .o_active_zero    (w_timeout_active_zero[4]),
+    .o_pending_zero   (w_timeout_pending_zero[4])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_4 (
     .i_clk_timer      (i_clk_timer),
@@ -1777,7 +1838,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[4*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[4]),
     .o_pending_value  (w_opm_width_pending[4]),
-    .o_pending_valid  (w_opm_width_pending_valid[4])
+    .o_pending_valid  (w_opm_width_pending_valid[4]),
+    .o_active_zero    (w_unused_width_act_zero[4]),
+    .o_pending_zero   (w_unused_width_pend_zero[4])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_5 (
     .i_clk_timer      (i_clk_timer),
@@ -1790,7 +1853,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[5*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[5]),
     .o_pending_value  (w_unused_compare_pending[5]),
-    .o_pending_valid  (w_unused_compare_pending_valid[5])
+    .o_pending_valid  (w_unused_compare_pending_valid[5]),
+    .o_active_zero    (w_unused_cmp_act_zero[5]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[5])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_5 (
     .i_clk_timer      (i_clk_timer),
@@ -1803,7 +1868,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[5]),
     .o_pending_value  (w_timeout_pending[5]),
-    .o_pending_valid  (w_timeout_pending_valid[5])
+    .o_pending_valid  (w_timeout_pending_valid[5]),
+    .o_active_zero    (w_timeout_active_zero[5]),
+    .o_pending_zero   (w_timeout_pending_zero[5])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_5 (
     .i_clk_timer      (i_clk_timer),
@@ -1816,7 +1883,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[5*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[5]),
     .o_pending_value  (w_opm_width_pending[5]),
-    .o_pending_valid  (w_opm_width_pending_valid[5])
+    .o_pending_valid  (w_opm_width_pending_valid[5]),
+    .o_active_zero    (w_unused_width_act_zero[5]),
+    .o_pending_zero   (w_unused_width_pend_zero[5])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_6 (
     .i_clk_timer      (i_clk_timer),
@@ -1829,7 +1898,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[6*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[6]),
     .o_pending_value  (w_unused_compare_pending[6]),
-    .o_pending_valid  (w_unused_compare_pending_valid[6])
+    .o_pending_valid  (w_unused_compare_pending_valid[6]),
+    .o_active_zero    (w_unused_cmp_act_zero[6]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[6])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_6 (
     .i_clk_timer      (i_clk_timer),
@@ -1842,7 +1913,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[6]),
     .o_pending_value  (w_timeout_pending[6]),
-    .o_pending_valid  (w_timeout_pending_valid[6])
+    .o_pending_valid  (w_timeout_pending_valid[6]),
+    .o_active_zero    (w_timeout_active_zero[6]),
+    .o_pending_zero   (w_timeout_pending_zero[6])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_6 (
     .i_clk_timer      (i_clk_timer),
@@ -1855,7 +1928,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[6*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[6]),
     .o_pending_value  (w_opm_width_pending[6]),
-    .o_pending_valid  (w_opm_width_pending_valid[6])
+    .o_pending_valid  (w_opm_width_pending_valid[6]),
+    .o_active_zero    (w_unused_width_act_zero[6]),
+    .o_pending_zero   (w_unused_width_pend_zero[6])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_cmp_stage_7 (
     .i_clk_timer      (i_clk_timer),
@@ -1868,7 +1943,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_compare_value_flat[7*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_compare_active[7]),
     .o_pending_value  (w_unused_compare_pending[7]),
-    .o_pending_valid  (w_unused_compare_pending_valid[7])
+    .o_pending_valid  (w_unused_compare_pending_valid[7]),
+    .o_active_zero    (w_unused_cmp_act_zero[7]),
+    .o_pending_zero   (w_unused_cmp_pend_zero[7])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_stage_7 (
     .i_clk_timer      (i_clk_timer),
@@ -1881,7 +1958,9 @@ module m_vlsit_timer #(
     .i_dma_value      ('0),
     .o_active_value   (w_timeout_active[7]),
     .o_pending_value  (w_timeout_pending[7]),
-    .o_pending_valid  (w_timeout_pending_valid[7])
+    .o_pending_valid  (w_timeout_pending_valid[7]),
+    .o_active_zero    (w_timeout_active_zero[7]),
+    .o_pending_zero   (w_timeout_pending_zero[7])
   );
   m_vlsit_timer_timing_stage #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_opm_width_stage_7 (
     .i_clk_timer      (i_clk_timer),
@@ -1894,7 +1973,9 @@ module m_vlsit_timer #(
     .i_dma_value      (w_dma_width_value_flat[7*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH]),
     .o_active_value   (w_opm_width_active[7]),
     .o_pending_value  (w_opm_width_pending[7]),
-    .o_pending_valid  (w_opm_width_pending_valid[7])
+    .o_pending_valid  (w_opm_width_pending_valid[7]),
+    .o_active_zero    (w_unused_width_act_zero[7]),
+    .o_pending_zero   (w_unused_width_pend_zero[7])
   );
 
 
@@ -1912,6 +1993,8 @@ module m_vlsit_timer #(
         .i_count                 (w_counter),
         .i_compare               (w_compare_active[g_channel]),
         .i_timeout_threshold     (w_timeout_pending_valid[g_channel] && w_timeout_start_event[g_channel] ? w_timeout_pending[g_channel] : w_timeout_active[g_channel]),
+        .i_timeout_nonzero       (w_timeout_pending_valid[g_channel] && w_timeout_start_event[g_channel] ?
+                                  ~w_timeout_pending_zero[g_channel] : ~w_timeout_active_zero[g_channel]),
         .i_opm_width             (w_opm_width_pending_valid[g_channel] && w_opm_accept[g_channel] ? w_opm_width_pending[g_channel] : w_opm_width_active[g_channel]),
         .i_mode                  (w_ch_mode[g_channel]),
         .i_edge_sel              (w_ch_edge_sel[g_channel]),
@@ -1955,7 +2038,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[0]),
     .o_data               (w_capture_fifo_head[0]),
-    .o_valid              (w_capture_fifo_valid[0]),
+    .o_valid              (w_unused_capture_valid[0]),
     .o_level              (w_capture_level[0]),
     .o_overflow_event     (w_capture_fifo_overflow_event[0])
   );
@@ -1969,7 +2052,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[1]),
     .o_data               (w_capture_fifo_head[1]),
-    .o_valid              (w_capture_fifo_valid[1]),
+    .o_valid              (w_unused_capture_valid[1]),
     .o_level              (w_capture_level[1]),
     .o_overflow_event     (w_capture_fifo_overflow_event[1])
   );
@@ -1983,7 +2066,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[2]),
     .o_data               (w_capture_fifo_head[2]),
-    .o_valid              (w_capture_fifo_valid[2]),
+    .o_valid              (w_unused_capture_valid[2]),
     .o_level              (w_capture_level[2]),
     .o_overflow_event     (w_capture_fifo_overflow_event[2])
   );
@@ -1997,7 +2080,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[3]),
     .o_data               (w_capture_fifo_head[3]),
-    .o_valid              (w_capture_fifo_valid[3]),
+    .o_valid              (w_unused_capture_valid[3]),
     .o_level              (w_capture_level[3]),
     .o_overflow_event     (w_capture_fifo_overflow_event[3])
   );
@@ -2011,7 +2094,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[4]),
     .o_data               (w_capture_fifo_head[4]),
-    .o_valid              (w_capture_fifo_valid[4]),
+    .o_valid              (w_unused_capture_valid[4]),
     .o_level              (w_capture_level[4]),
     .o_overflow_event     (w_capture_fifo_overflow_event[4])
   );
@@ -2025,7 +2108,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[5]),
     .o_data               (w_capture_fifo_head[5]),
-    .o_valid              (w_capture_fifo_valid[5]),
+    .o_valid              (w_unused_capture_valid[5]),
     .o_level              (w_capture_level[5]),
     .o_overflow_event     (w_capture_fifo_overflow_event[5])
   );
@@ -2039,7 +2122,7 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[6]),
     .o_data               (w_capture_fifo_head[6]),
-    .o_valid              (w_capture_fifo_valid[6]),
+    .o_valid              (w_unused_capture_valid[6]),
     .o_level              (w_capture_level[6]),
     .o_overflow_event     (w_capture_fifo_overflow_event[6])
   );
@@ -2053,34 +2136,67 @@ module m_vlsit_timer #(
     .i_flush_clear        (w_dma_cap_flush_clear),
     .o_flush_busy         (w_capture_fifo_flush_busy[7]),
     .o_data               (w_capture_fifo_head[7]),
-    .o_valid              (w_capture_fifo_valid[7]),
+    .o_valid              (w_unused_capture_valid[7]),
     .o_level              (w_capture_level[7]),
     .o_overflow_event     (w_capture_fifo_overflow_event[7])
   );
-  // Round-robin arbitration preserves source FIFO heads while the shared capture queue is full.
+  // Round-robin arbitration in two steps: one clock chooses a source FIFO, the next moves its
+  // head to the shared capture queue. The choice is made again in every clock, also while the
+  // queue is full. It uses the FIFO level, which rises one clock before the FIFO output is valid,
+  // so the choice step adds no latency. Two searches run in parallel: one for a clock that moves
+  // no record, one for a clock that moves the chosen head, where that FIFO needs one more record.
   always_comb begin : p_com_capture_arbiter
-    w_arb_found = 1'b0;
-    w_arb_sel = reg_arb_rr_pointer;
-    w_arb_pop = '0;
+    w_arb_found_hold = 1'b0;
+    w_arb_found_move = 1'b0;
+    w_arb_sel_hold = reg_arb_rr_pointer;
+    w_arb_sel_move = w_arb_after_sel;
+    w_arb_ready_hold = '0;
+    w_arb_ready_move = '0;
+    for (int w_arb_src = 0; w_arb_src < 8; w_arb_src = w_arb_src + 1) begin
+      w_arb_ready_hold[w_arb_src] = (|w_capture_level[w_arb_src]);
+      w_arb_ready_move[w_arb_src] = (w_arb_src[2:0] == reg_arb_sel) ?
+                                    (|w_capture_level[w_arb_src][2:1]) :
+                                    (|w_capture_level[w_arb_src]);
+    end
     for (int w_arb_loop = 0; w_arb_loop < 8; w_arb_loop = w_arb_loop + 1) begin
-      if (!w_arb_found && w_capture_fifo_valid[(reg_arb_rr_pointer + w_arb_loop[2:0])]) begin
-        w_arb_found = 1'b1;
-        w_arb_sel = (reg_arb_rr_pointer + w_arb_loop[2:0]);
+      if (!w_arb_found_hold && w_arb_ready_hold[(reg_arb_rr_pointer + w_arb_loop[2:0])]) begin
+        w_arb_found_hold = 1'b1;
+        w_arb_sel_hold = (reg_arb_rr_pointer + w_arb_loop[2:0]);
+      end
+      if (!w_arb_found_move && w_arb_ready_move[(w_arb_after_sel + w_arb_loop[2:0])]) begin
+        w_arb_found_move = 1'b1;
+        w_arb_sel_move = (w_arb_after_sel + w_arb_loop[2:0]);
       end
     end
-    if (w_arb_found && !w_cap_queue_full)
-      w_arb_pop[w_arb_sel] = 1'b1;
   end
-  assign w_cap_queue_push = w_arb_found & ~w_cap_queue_full;
-  assign w_cap_queue_push_data = {27'd0,
-      (w_capture_fifo_head[w_arb_sel][0] ? 2'b00 : 2'b01), w_arb_sel,
-      w_capture_fifo_head[w_arb_sel][PARA_COUNTER_WIDTH:1]};
+  // The queue state only selects between the two finished searches.
+  assign w_arb_after_sel = reg_arb_sel + 1'b1;
+  assign w_arb_found     = w_cap_queue_push ? w_arb_found_move : w_arb_found_hold;
+  assign w_arb_sel       = w_cap_queue_push ? w_arb_sel_move : w_arb_sel_hold;
+  // The search starts after the source of the last moved record, which can be the one moved now.
+  assign w_arb_start = w_cap_queue_push ? w_arb_after_sel : reg_arb_rr_pointer;
+  // A DMA clear empties the source FIFOs, so an earlier choice is no longer valid.
+  assign w_arb_clear = w_dma_cap_flush_clear | (|w_capture_fifo_flush_busy) |
+                       w_capture_queue_flush_busy;
+  // The chosen FIFO is read when the shared queue has room.
+  assign w_cap_queue_push   = reg_arb_valid & ~w_cap_queue_full;
+  assign w_arb_pop          = {7'd0, w_cap_queue_push} << reg_arb_sel;
   assign w_capture_fifo_pop = w_arb_pop;
+  // The record holds the edge type, the channel number and the timestamp of the chosen head.
+  assign w_cap_queue_push_data = {27'd0,
+      (w_capture_fifo_head[reg_arb_sel][0] ? 2'b00 : 2'b01), reg_arb_sel,
+      w_capture_fifo_head[reg_arb_sel][PARA_COUNTER_WIDTH:1]};
+  // Registered choice and the start point of the next search
   always_ff @(posedge i_clk_timer, negedge w_rst_n_timer) begin : p_ff_capture_rr
-    if (!w_rst_n_timer)
+    if (!w_rst_n_timer) begin
+      reg_arb_valid      <= 1'b0;
+      reg_arb_sel        <= '0;
       reg_arb_rr_pointer <= '0;
-    else if (w_cap_queue_push)
-      reg_arb_rr_pointer <= (w_arb_sel == 3'd7) ? 3'd0 : (w_arb_sel + 1'b1);
+    end else begin
+      reg_arb_valid      <= w_arb_found & ~w_arb_clear;
+      reg_arb_sel        <= w_arb_sel;
+      reg_arb_rr_pointer <= w_arb_start;
+    end
   end
 
   m_vlsit_timer_record_fifo #(.PARA_DATA_WIDTH (LPARA_RECORD_W)) u_capture_dma_queue (
@@ -2109,7 +2225,7 @@ module m_vlsit_timer #(
 
   // cqovf reports the start of a wait: a record stays in its channel FIFO because the shared queue
   // is full. No timestamp is lost at this point.
-  assign w_cap_queue_wait       = w_arb_found & w_cap_queue_full & ~w_capture_queue_flush_busy;
+  assign w_cap_queue_wait       = reg_arb_valid & w_cap_queue_full & ~w_capture_queue_flush_busy;
   assign w_cap_queue_wait_event = w_cap_queue_wait & ~reg_cap_queue_wait_prev;
   always_ff @(posedge i_clk_timer, negedge w_rst_n_timer) begin : p_ff_cap_queue_wait
     if (!w_rst_n_timer)
@@ -2183,6 +2299,7 @@ module m_vlsit_timer #(
     .o_update_batch_valid (w_dma_update_batch_valid),
     .o_update_batch_count (w_dma_update_batch_count),
     .o_update_batch_data  (w_dma_update_batch_data),
+    .o_update_batch_zero  (w_dma_update_batch_zero),
     .o_dma_error_event    (w_dma_error_event),
     .o_cmp_overflow_event (w_dma_cmp_overflow_event),
     .o_cap_queue_level    (w_dma_cap_level),
@@ -2197,47 +2314,57 @@ module m_vlsit_timer #(
     .o_cmp_clr_status     (w_dma_cmp_clr_status)
   );
 
-  // Decode the validated update batch and present values to timing shadows on the same boundary.
+  // Decode the validated update batch ahead of the boundary. Only the update strobes wait for the
+  // commit event, so the late event does not pass through the decoder.
   always_comb begin : p_com_dma_update
-    w_dma_compare_update = '0;
-    w_dma_width_update = '0;
+    w_dma_compare_sel = '0;
+    w_dma_width_sel = '0;
     w_dma_compare_value_flat = '0;
     w_dma_width_value_flat = '0;
     w_dma_period_value = '0;
-    w_dma_period_update = 1'b0;
+    w_dma_period_zero = 1'b1;
+    w_dma_prescale_zero = 1'b1;
+    w_dma_period_sel = 1'b0;
     w_dma_prescale_value = '0;
-    w_dma_prescale_update = 1'b0;
+    w_dma_prescale_sel = 1'b0;
     w_dma_tag = '0;
     w_dma_value = '0;
     for (int w_dma_loop = 0; w_dma_loop < 4; w_dma_loop = w_dma_loop + 1) begin
-      if (w_dma_update_batch_valid && w_commit_event &&
+      if (w_dma_update_batch_valid &&
           (w_dma_loop < w_dma_update_batch_count)) begin
         w_dma_tag = w_dma_update_batch_data[w_dma_loop*LPARA_RECORD_W+PARA_COUNTER_WIDTH +: 5];
         w_dma_value = w_dma_update_batch_data[w_dma_loop*LPARA_RECORD_W +: PARA_COUNTER_WIDTH];
         case (w_dma_tag[4:3])
           2'b00: begin
-            w_dma_compare_update[w_dma_tag[2:0]] = 1'b1;
+            w_dma_compare_sel[w_dma_tag[2:0]] = 1'b1;
             w_dma_compare_value_flat[w_dma_tag[2:0]*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH] = w_dma_value;
           end
           2'b01: begin
-            w_dma_period_update = 1'b1;
+            w_dma_period_sel = 1'b1;
             w_dma_period_value = w_dma_value;
+            w_dma_period_zero = w_dma_update_batch_zero[w_dma_loop];
           end
           2'b10: begin
-            w_dma_prescale_update = 1'b1;
+            w_dma_prescale_sel = 1'b1;
             w_dma_prescale_value = w_dma_value[15:0];
+            w_dma_prescale_zero = w_dma_update_batch_zero[w_dma_loop];
           end
           2'b11: begin
-            w_dma_width_update[w_dma_tag[2:0]] = 1'b1;
+            w_dma_width_sel[w_dma_tag[2:0]] = 1'b1;
             w_dma_width_value_flat[w_dma_tag[2:0]*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH] = w_dma_value;
           end
           default: begin
-            w_dma_compare_update = w_dma_compare_update;
+            w_dma_compare_sel = w_dma_compare_sel;
           end
         endcase
       end
     end
   end
+  assign w_dma_compare_update  = w_dma_compare_sel & {8{w_commit_event}};
+  assign w_dma_width_update    = w_dma_width_sel & {8{w_commit_event}};
+  assign w_dma_period_update   = w_dma_period_sel & w_commit_event;
+  assign w_dma_prescale_update = w_dma_prescale_sel & w_commit_event;
+
   // PWM-input pair 0: read results are retained until software clears the valid status.
   m_vlsit_timer_pwm_input #(.PARA_COUNTER_WIDTH (PARA_COUNTER_WIDTH)) u_pwm_input_0 (
     .i_clk_timer       (i_clk_timer),

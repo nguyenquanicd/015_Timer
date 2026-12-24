@@ -36,6 +36,7 @@ module m_vlsit_timer_channel #(
   input  wire  [PARA_COUNTER_WIDTH-1:0] i_count,
   input  wire  [PARA_COUNTER_WIDTH-1:0] i_compare,
   input  wire  [PARA_COUNTER_WIDTH-1:0] i_timeout_threshold,
+  input  wire                           i_timeout_nonzero,
   input  wire  [PARA_COUNTER_WIDTH-1:0] i_opm_width,
   input  wire  [2:0]                    i_mode,
   input  wire  [1:0]                    i_edge_sel,
@@ -93,9 +94,17 @@ module m_vlsit_timer_channel #(
   logic w_opm_accept;
   logic w_opm_auto_rearm;
   logic w_opm_sw_rearm;
+  logic w_delay_match;
+  logic w_width_match;
+  logic w_timeout_match;
   logic w_delay_done;
   logic w_width_done;
   logic w_pwm_active;
+  logic w_pwm_below;
+  logic w_pwm_equal;
+  logic w_pwm_sel;
+  logic w_out_pwm_on;
+  logic w_out_pwm_off;
   logic w_wave_output;
   logic w_timer_out;
   logic reg_timer_out;
@@ -134,10 +143,25 @@ module m_vlsit_timer_channel #(
   assign w_opm_accept = w_opm_mode_on &
                         reg_opm_active_mode & (reg_fsm_opm_current_state == ENUM_ST_IDLE) &
                         reg_opm_armed & w_trigger_edge;
-  assign w_delay_done = (reg_opm_active_delay == '0) |
-                        ((reg_opm_elapsed + 1'b1) >= reg_opm_active_delay);
-  assign w_width_done = (reg_opm_active_width == '0) |
-                        ((reg_opm_elapsed + 1'b1) >= reg_opm_active_width);
+  // Each interval counts up from 0 by one and restarts at its limit, so an equality test finds the
+  // last tick; no magnitude compare is needed.
+  m_vlsit_timer_inc_match #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_delay_match (
+    .i_value  (reg_opm_elapsed),
+    .i_target (reg_opm_active_delay),
+    .o_match  (w_delay_match)
+  );
+  m_vlsit_timer_inc_match #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_width_match (
+    .i_value  (reg_opm_elapsed),
+    .i_target (reg_opm_active_width),
+    .o_match  (w_width_match)
+  );
+  m_vlsit_timer_inc_match #(.PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)) u_timeout_match (
+    .i_value  (reg_timeout_elapsed),
+    .i_target (reg_timeout_active_value),
+    .o_match  (w_timeout_match)
+  );
+  assign w_delay_done = (reg_opm_active_delay == '0) | w_delay_match;
+  assign w_width_done = (reg_opm_active_width == '0) | w_width_match;
   // Rearm sources: the end of a pulse in automatic mode, or a software command while idle.
   assign w_opm_auto_rearm = (reg_fsm_opm_current_state == ENUM_ST_PULSE) & i_timer_tick &
                             w_width_done & ~i_opm_sw_rearm_en;
@@ -221,7 +245,7 @@ module m_vlsit_timer_channel #(
 
       // Threshold 0 acts only at an interval start; a running interval keeps its latched value.
       casez ({~i_timer_enable | (i_mode != LPARA_MODE_CAP[2:0]) | ~i_timeout_enable, o_capture_event,
-              ~reg_timeout_active & ~i_timeout_start_mode & (i_timeout_threshold != '0),
+              ~reg_timeout_active & ~i_timeout_start_mode & i_timeout_nonzero,
               reg_timeout_active & ~reg_timeout_expired & i_timer_tick})
         4'b1???: begin
           reg_timeout_elapsed      <= '0;
@@ -232,7 +256,7 @@ module m_vlsit_timer_channel #(
         4'b01??: begin
           reg_timeout_elapsed      <= '0;
           reg_timeout_active_value <= i_timeout_threshold;
-          reg_timeout_active       <= (i_timeout_threshold != '0);
+          reg_timeout_active       <= i_timeout_nonzero;
           reg_timeout_expired      <= 1'b0;
         end
         4'b001?: begin
@@ -242,7 +266,7 @@ module m_vlsit_timer_channel #(
           reg_timeout_expired      <= 1'b0;
         end
         4'b0001: begin
-          if ((reg_timeout_elapsed + 1'b1) >= reg_timeout_active_value) begin
+          if (w_timeout_match) begin
             reg_timeout_elapsed <= '0;
             reg_timeout_expired <= 1'b1;
             reg_timeout_event   <= 1'b1;
@@ -296,13 +320,13 @@ module m_vlsit_timer_channel #(
 
   // PWM threshold semantics are deterministic in both count directions, including endpoints.
   always_comb begin : p_com_pwm
-    w_pwm_active = 1'b0;
-    if (i_dir_down)
-      w_pwm_active = (i_count <= i_compare);
-    else
-      w_pwm_active = (i_count < i_compare);
+    w_pwm_below  = (i_count < i_compare);
+    w_pwm_equal  = (i_count == i_compare);
+    w_pwm_active = w_pwm_below | (i_dir_down & w_pwm_equal);
   end
 
+  // The pin level is prepared for both PWM states, so the wide compare drives only the last
+  // selection. Outside the PWM mode both prepared levels are equal.
   // Apply mode waveform, polarity, idle level, and the physical output override in priority order.
   always_comb begin : p_com_output
     w_timer_out = 1'b0;
@@ -310,16 +334,15 @@ module m_vlsit_timer_channel #(
     if (i_timer_enable) begin
       case (i_mode)
         LPARA_MODE_CMP[2:0]: w_wave_output = reg_compare_state ^ i_output_polarity;
-        LPARA_MODE_PWM[2:0]: w_wave_output = w_pwm_active ^ i_output_polarity;
         LPARA_MODE_OPM[2:0]: w_wave_output =
                           (reg_fsm_opm_current_state == ENUM_ST_PULSE) ^ i_output_polarity;
         default:        w_wave_output = i_idle_level;
       endcase
     end
-    if (i_force_enable)
-      w_timer_out = i_force_value;
-    else
-      w_timer_out = w_wave_output;
+    w_pwm_sel  = i_timer_enable & (i_mode == LPARA_MODE_PWM[2:0]) & ~i_force_enable;
+    w_out_pwm_on  = w_pwm_sel ? ~i_output_polarity : (i_force_enable ? i_force_value : w_wave_output);
+    w_out_pwm_off = w_pwm_sel ?  i_output_polarity : (i_force_enable ? i_force_value : w_wave_output);
+    w_timer_out   = w_pwm_active ? w_out_pwm_on : w_out_pwm_off;
   end
 
   // The pin comes from a flop, so comparator switching cannot reach it.

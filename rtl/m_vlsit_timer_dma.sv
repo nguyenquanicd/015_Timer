@@ -68,6 +68,7 @@ module m_vlsit_timer_dma #(
   output logic                        o_update_batch_valid,
   output logic [2:0]                  o_update_batch_count,
   output logic [4*LPARA_RECORD_W-1:0] o_update_batch_data,
+  output logic [3:0]                  o_update_batch_zero,
   output logic                        o_dma_error_event,
   output logic                        o_cmp_overflow_event,
 
@@ -107,7 +108,6 @@ module m_vlsit_timer_dma #(
   logic [2:0] reg_cap_fill_count;
   logic [2:0] reg_cap_record_index;
   logic [1:0] reg_cap_beat_index;
-  logic [3:0] reg_cap_words_read;
   logic reg_cap_active;
   logic reg_cap_copying;
   logic reg_cap_filled;
@@ -155,6 +155,9 @@ module m_vlsit_timer_dma #(
   logic w_cmp_record_end;
   logic w_cmp_record_bad;
   logic w_cmp_value_fits_psc;
+  logic w_cmp_value_zero;
+  logic [3:0] reg_cmp_stage_zero;
+  logic [3:0] reg_cmp_batch_zero;
   logic w_cmp_clr_busy;
   logic [LPARA_RECORD_W-1:0] w_cmp_record_input;
   logic reg_cap_error_event;
@@ -225,6 +228,7 @@ module m_vlsit_timer_dma #(
   assign o_cmp_clr_status = w_cmp_clr_busy;
   assign o_update_batch_valid = reg_cmp_batch_valid;
   assign o_update_batch_count = reg_cmp_batch_count;
+  assign o_update_batch_zero = reg_cmp_batch_zero;
   assign o_update_batch_data = {reg_cmp_batch[3], reg_cmp_batch[2],
                                 reg_cmp_batch[1], reg_cmp_batch[0]};
 
@@ -235,8 +239,8 @@ module m_vlsit_timer_dma #(
                                (i_stream_addr == LPARA_ADDR_CAPTURE_STREAM[15:0]);
   assign w_cmp_stream_access = i_stream_req &
                                (i_stream_addr == LPARA_ADDR_COMPARE_STREAM[15:0]);
-  assign w_capture_stream_done = reg_cap_filled &
-                                 (reg_cap_words_read == (reg_cap_expected * (PARA_COUNTER_WIDTH == 32 ? 2 : 3)));
+  // The record index moves on with the last beat of a record, so it tells when a burst is read.
+  assign w_capture_stream_done = reg_cap_filled & (reg_cap_record_index >= reg_cap_expected);
   assign w_compare_stream_room = (reg_cmp_received < reg_cmp_expected) &
                                  (reg_cmp_received < 3'd4);
   // The low value word is stored only when a 64-bit value needs a third beat.
@@ -276,6 +280,7 @@ module m_vlsit_timer_dma #(
 
   // Validate record tags and payload constraints before accepting a staged command.
   assign w_cmp_value_fits_psc = (w_cmp_record_input[PARA_COUNTER_WIDTH-1:16] == '0);
+  assign w_cmp_value_zero = (w_cmp_record_input[PARA_COUNTER_WIDTH-1:0] == '0);
   assign w_cmp_tag_valid = w_cmp_record_valid(reg_cmp_tag, w_cmp_value_fits_psc);
 
   // Write beats: the tag comes first and the last value word ends the record.
@@ -347,8 +352,16 @@ module m_vlsit_timer_dma #(
   assign o_stream_ready = w_stream_ready;
   assign o_stream_rdata = w_stream_read_data;
   assign o_stream_error = w_stream_error;
-  assign w_cap_stream_handshake = w_cap_stream_access & w_stream_ready & ~w_stream_error;
-  assign w_cmp_stream_handshake = w_cmp_stream_access & w_stream_ready & ~w_stream_error;
+  // Accepted beats. Each group uses only its own conditions, so the state of one group does not
+  // pass through the response logic of the other. They equal: ready and no error.
+  assign w_cap_stream_handshake = w_cap_stream_access & ~i_stream_write &
+                                  ~w_cap_clr_busy & ~w_cmp_clr_busy & ~reg_cap_copying &
+                                  reg_cap_filled & (reg_cap_record_index < reg_cap_expected) &
+                                  ((reg_cap_beat_index <= 2'd1) |
+                                   ((PARA_COUNTER_WIDTH == 64) & (reg_cap_beat_index == 2'd2)));
+  assign w_cmp_stream_handshake = w_cmp_stream_access & i_stream_write & (i_stream_wstrb == 4'hf) &
+                                  ~w_cap_clr_busy & ~w_cmp_clr_busy &
+                                  reg_cmp_active & w_compare_stream_room;
 
   // A compare/update write is an overflow when all configured slots hold records or when the
   // committed batch still waits for the update boundary.
@@ -466,7 +479,6 @@ module m_vlsit_timer_dma #(
       reg_cap_fill_count <= '0;
       reg_cap_record_index <= '0;
       reg_cap_beat_index <= '0;
-      reg_cap_words_read <= '0;
     end else begin
       casez ({w_cap_flush, w_cap_copy, w_cap_start})
         3'b1??: reg_cap_fill_count <= '0;
@@ -485,19 +497,15 @@ module m_vlsit_timer_dma #(
       casez ({w_cap_flush, w_cap_stream_handshake, w_cap_start})
         3'b1??: begin
           reg_cap_beat_index <= '0;
-          reg_cap_words_read <= '0;
         end
         3'b01?: begin
           reg_cap_beat_index <= w_cap_beat_last ? 2'd0 : (reg_cap_beat_index + 1'b1);
-          reg_cap_words_read <= reg_cap_words_read + 1'b1;
         end
         3'b001: begin
           reg_cap_beat_index <= '0;
-          reg_cap_words_read <= '0;
         end
         default: begin
           reg_cap_beat_index <= reg_cap_beat_index;
-          reg_cap_words_read <= reg_cap_words_read;
         end
       endcase
     end
@@ -660,6 +668,20 @@ module m_vlsit_timer_dma #(
           reg_cmp_batch_count <= reg_cmp_batch_count;
         end
       endcase
+    end
+  end
+
+  // One flag per record marks a zero value. The flags move with the records and need no clear,
+  // because they are used only with a valid batch.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_zero
+    if (!i_rst_n_timer) begin
+      reg_cmp_stage_zero <= '1;
+      reg_cmp_batch_zero <= '1;
+    end else begin
+      if (w_cmp_record_end)
+        reg_cmp_stage_zero[reg_cmp_received[1:0]] <= w_cmp_value_zero;
+      if (w_cmp_commit)
+        reg_cmp_batch_zero <= reg_cmp_stage_zero;
     end
   end
 

@@ -30,7 +30,11 @@ module m_vlsit_timer_timing_stage #(
   input  wire  [PARA_VALUE_WIDTH-1:0] i_dma_value,
   output logic [PARA_VALUE_WIDTH-1:0] o_active_value,
   output logic [PARA_VALUE_WIDTH-1:0] o_pending_value,
-  output logic                        o_pending_valid
+  output logic                        o_pending_valid,
+
+  // Flags stored next to the values: 1 when the value is zero
+  output logic                        o_active_zero,
+  output logic                        o_pending_zero
 );
 
   // Word-pair bookkeeping and active/pending values
@@ -39,6 +43,8 @@ module m_vlsit_timer_timing_stage #(
   logic reg_pending_valid;
   logic [PARA_VALUE_WIDTH-1:0] reg_active_value;
   logic [PARA_VALUE_WIDTH-1:0] reg_pending_value;
+  logic reg_active_zero;
+  logic reg_pending_zero;
   logic w_pair_complete;
   logic w_pending_commit;
 
@@ -49,6 +55,8 @@ module m_vlsit_timer_timing_stage #(
   assign o_active_value = reg_active_value;
   assign o_pending_value = reg_pending_value;
   assign o_pending_valid = reg_pending_valid;
+  assign o_active_zero = reg_active_zero;
+  assign o_pending_zero = reg_pending_zero;
 
   // Hold each half until both successful writes are observed, then activate the whole value only
   // at the configured boundary. A new complete value arriving on an activation edge stays pending.
@@ -59,6 +67,8 @@ module m_vlsit_timer_timing_stage #(
       reg_pending_valid <= 1'b0;
       reg_active_value <= '0;
       reg_pending_value <= '0;
+      reg_active_zero <= 1'b1;
+      reg_pending_zero <= 1'b1;
     end else begin
       if (w_pair_complete)
         reg_low_seen <= 1'b0;
@@ -70,8 +80,10 @@ module m_vlsit_timer_timing_stage #(
       else if (i_write_high)
         reg_high_seen <= 1'b1;
 
-      if (w_pair_complete)
+      if (w_pair_complete) begin
         reg_pending_value <= i_value;
+        reg_pending_zero <= (i_value == '0);
+      end
 
       // A new value wins, so it stays pending when an older one is activated in the same clock.
       if (w_pair_complete)
@@ -79,10 +91,13 @@ module m_vlsit_timer_timing_stage #(
       else if (w_pending_commit)
         reg_pending_valid <= 1'b0;
 
-      if (i_dma_update)
+      if (i_dma_update) begin
         reg_active_value <= i_dma_value;
-      else if (w_pending_commit)
+        reg_active_zero <= (i_dma_value == '0);
+      end else if (w_pending_commit) begin
         reg_active_value <= reg_pending_value;
+        reg_active_zero <= reg_pending_zero;
+      end
     end
   end
 
