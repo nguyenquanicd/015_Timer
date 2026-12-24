@@ -27,16 +27,13 @@ module m_vlsit_timer_capture_fifo #(
   input  wire                    i_pop,
   output logic [PARA_DATA_W-1:0] o_data,
   output logic                   o_valid,
-  output logic                   o_full,
   output logic [LPARA_OCC_W-1:0] o_level,
 
   // DMA flush control
   input  wire                    i_flush_clear,
   output logic                   o_flush_busy,
 
-  // Sticky overrun status
-  input  wire                    i_clear_overrun,
-  output logic                   o_overrun,
+  // Pulse for each capture lost because the FIFO is full
   output logic                   o_overflow_event
 );
 
@@ -51,7 +48,13 @@ module m_vlsit_timer_capture_fifo #(
   logic w_pop_accept;
   logic w_overflow_event;
   logic [LPARA_OCC_W-1:0] reg_level;
-  logic reg_overrun;
+
+  // Common FIFO outputs that this wrapper does not need
+  logic w_unused_full_thr;
+  logic w_unused_overflow;
+  logic w_unused_empty_thr;
+  logic w_unused_underflow;
+  logic w_unused_rd_blk;
 
   // FIFO acceptance is restricted so a full FIFO always keeps the four oldest timestamps.
   // An edge during a DMA clear is dropped with the flushed records and is not an overrun.
@@ -63,9 +66,7 @@ module m_vlsit_timer_capture_fifo #(
   assign w_fifo_rst_n_sw  = i_rst_n_timer & ~i_flush_clear;
   assign w_overflow_event = i_push & w_fifo_full & ~w_flushing;
   assign o_valid          = ~w_fifo_empty;
-  assign o_full           = w_fifo_full;
   assign o_level          = reg_level;
-  assign o_overrun        = reg_overrun;
   assign o_overflow_event = w_overflow_event;
 
   // Reuse the approved synchronous FIFO implementation; the wrapper owns overrun policy.
@@ -81,8 +82,8 @@ module m_vlsit_timer_capture_fifo #(
     .i_wr_data      (i_data),
     .i_full_thr     (LPARA_OCC_W'(LPARA_DEPTH)),
     .o_full         (w_fifo_full),
-    .o_full_thr     (),
-    .o_overflow     (),
+    .o_full_thr     (w_unused_full_thr),
+    .o_overflow     (w_unused_overflow),
     .i_rst_n_sw     (w_fifo_rst_n_sw),
     .o_sw_rst_busy  (o_flush_busy),
     .i_clk_rd       (i_clk_timer),
@@ -91,25 +92,23 @@ module m_vlsit_timer_capture_fifo #(
     .i_empty_thr    (LPARA_OCC_W'(1)),
     .o_rd_data      (o_data),
     .o_empty        (w_fifo_empty),
-    .o_empty_thr    (),
-    .o_underflow    ()
+    .o_empty_thr    (w_unused_empty_thr),
+    .o_underflow    (w_unused_underflow),
+    .o_rd_blk       (w_unused_rd_blk)
   );
 
   // Occupancy tracks accepted writes and reads; simultaneous transfer leaves the count unchanged.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_level
     if (!i_rst_n_timer) begin
       reg_level <= '0;
-      reg_overrun <= 1'b0;
     end else if (i_flush_clear) begin
       reg_level <= '0;
-      reg_overrun <= (reg_overrun & ~i_clear_overrun) | w_overflow_event;
     end else begin
       case ({w_push_accept, w_pop_accept})
         2'b10: reg_level <= reg_level + 1'b1;
         2'b01: reg_level <= reg_level - 1'b1;
         default: reg_level <= reg_level;
       endcase
-      reg_overrun <= (reg_overrun & ~i_clear_overrun) | w_overflow_event;
     end
   end
 

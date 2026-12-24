@@ -46,9 +46,25 @@ Notes on the evidence:
 
 COM-13 asks for one `if` chain per register, and R-100 for no parameter condition inside a register process. Both are structure rules. The remaining errors are in code that these fixes did not need to change.
 
+## Rule and lint cleanup after v0.22
+
+The code was restructured without a change of function. The table compares it with the released v0.22.
+
+| Check | v0.22 | After the cleanup |
+|---|---|---|
+| VLSIT rule check, errors / warnings | 52 / 147 | 0 / 144 |
+| Verilator, warnings in A / B / C / E | 43 / 41 / 42 / 43 | 19 / 19 / 18 / 19 |
+| Top-level simulation, six configurations | 159 pass, 0 fail, 9 not applicable | 159 pass, 0 fail, 9 not applicable |
+
+- Each register now has one selection statement with its priority written out (COM-13), and the APB stream registers load in every build (R-100).
+- Sticky flags inside the FIFO and PWM-input blocks that no output used were removed. The status bits in the CSR are unchanged.
+- Remaining lint warnings: 17 in `000_Common`, and 1 or 2 in the generated CSR file (`i_apb_pprot[2,0]`, which the APB protection check does not need, and `w_rd_ack_fall`, a generator output used only in the asynchronous profile). They need a change of the library or of the generator.
+- Yosys equivalence check against v0.22, two-value logic: each changed block is proven at 32 and 64 bits, and the whole IP is proven in three configurations: default, 3 inputs with 2 outputs, and 64-bit asynchronous.
+
 ## Open items
 
 - Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.
 - Clock frequency target: a project decision.
 - The waveform figures were not redrawn. In them, timer outputs change one clock earlier than in v0.22, and WF-011 uses older signal names.
 - Independent period per channel: not included.
+- New finding, also present in v0.22 and not fixed: in `m_vlsit_timer_timing_stage`, a value whose write completes in the same clock in which an older pending value becomes active is lost. A block-level simulation shows it. It affects PERIOD, compare, timeout and one-pulse width.

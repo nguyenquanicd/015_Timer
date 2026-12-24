@@ -4,7 +4,7 @@
 
 Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, APB, and direct-memory-access request/acknowledge functions.
 
-**Status (2026-12-24, specification v0.22):** Verilator lint gives 0 errors and 41 to 43 warnings, depending on the configuration. The VLSIT rule check gives 52 errors in rules COM-13 and R-100; the same kinds were present in v0.21. The directed top-level test passes in six configurations. CDC, RDC, formal, synthesis, timing analysis and coverage were not run.
+**Status (2026-12-24, specification v0.22):** Verilator lint gives 0 errors and 18 or 19 warnings, depending on the configuration; they are in the common library and the generated CSR file. The VLSIT rule check gives 0 errors. The directed top-level test passes in six configurations. CDC, RDC, formal, synthesis, timing analysis and coverage were not run.
 
 ## Standard directory structure
 
@@ -40,7 +40,7 @@ Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, 
 
 Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, APB, and direct-memory-access request/acknowledge functions.
 
-**Trạng thái (2026-12-24, đặc tả v0.22):** Verilator lint có 0 lỗi và 41 đến 43 cảnh báo tùy cấu hình. VLSIT rule check có 52 lỗi thuộc rule COM-13 và R-100; các loại lỗi này đã có từ v0.21. Test có hướng ở mức top đạt trong sáu cấu hình. Chưa chạy CDC, RDC, formal, synthesis, phân tích timing và coverage.
+**Trạng thái (2026-12-24, đặc tả v0.22):** Verilator lint có 0 lỗi và 18 hoặc 19 cảnh báo tùy cấu hình; các cảnh báo này nằm trong thư viện dùng chung và file CSR sinh tự động. VLSIT rule check có 0 lỗi. Test có hướng ở mức top đạt trong sáu cấu hình. Chưa chạy CDC, RDC, formal, synthesis, phân tích timing và coverage.
 
 ## Cấu trúc thư mục chuẩn
 

@@ -1,56 +1,4 @@
-rtl_check: 12 file(s) | 52 ERROR, 147 WARN, 0 INFO
-ERROR COM-13 m_vlsit_timer_apb_stream.sv:118 `reg_apb_pending` is assigned by two independent statements of one always_ff (first at line 116): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_channel.sv:165 `w_fsm_opm_nxt_state` is assigned by two independent statements of one always_comb (first at line 146): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_channel.sv:275 `reg_opm_armed` is assigned by two independent statements of one always_ff (first at line 248): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_channel.sv:279 `reg_opm_armed` is assigned by two independent statements of one always_ff (first at line 275): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_channel.sv:283 `reg_opm_armed` is assigned by two independent statements of one always_ff (first at line 279): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_channel.sv:285 `reg_opm_armed` is assigned by two independent statements of one always_ff (first at line 283): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:422 `reg_cap_filled` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:422 `reg_cap_copying` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:422 `reg_cap_fill_count` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:432 `reg_cap_record_index` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:432 `reg_cap_beat_index` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:432 `reg_cap_words_read` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_record_index` is assigned by two independent statements of one always_ff (first at line 432): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_active` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_fill_count` is assigned by two independent statements of one always_ff (first at line 422): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_copying` is assigned by two independent statements of one always_ff (first at line 422): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_beat_index` is assigned by two independent statements of one always_ff (first at line 432): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_filled` is assigned by two independent statements of one always_ff (first at line 422): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:441 `reg_cap_words_read` is assigned by two independent statements of one always_ff (first at line 432): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_record_index` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_active` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_fill_count` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_copying` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_beat_index` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_filled` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_expected` is assigned by two independent statements of one always_ff (first at line 412): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:455 `reg_cap_words_read` is assigned by two independent statements of one always_ff (first at line 441): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:553 `reg_cmp_invalid` is assigned by two independent statements of one always_ff (first at line 546): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:553 `reg_cmp_beat_index` is assigned by two independent statements of one always_ff (first at line 546): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:589 `reg_cmp_active` is assigned by two independent statements of one always_ff (first at line 546): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:589 `reg_cmp_batch_count` is assigned by two independent statements of one always_ff (first at line 542): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:589 `reg_cmp_batch_valid` is assigned by two independent statements of one always_ff (first at line 542): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_value_low` is assigned by two independent statements of one always_ff (first at line 553): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_active` is assigned by two independent statements of one always_ff (first at line 589): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_loop_index` is assigned by two independent statements of one always_ff (first at line 589): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_received` is assigned by two independent statements of one always_ff (first at line 546): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_beat_index` is assigned by two independent statements of one always_ff (first at line 553): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_invalid` is assigned by two independent statements of one always_ff (first at line 553): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_batch_valid` is assigned by two independent statements of one always_ff (first at line 589): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_batch_count` is assigned by two independent statements of one always_ff (first at line 589): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_batch` is assigned by two independent statements of one always_ff (first at line 589): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_stage` is assigned by two independent statements of one always_ff (first at line 553): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_tag` is assigned by two independent statements of one always_ff (first at line 553): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_dma.sv:603 `reg_cmp_expected` is assigned by two independent statements of one always_ff (first at line 546): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_pwm_input.sv:106 `reg_valid` is assigned by two independent statements of one always_ff (first at line 98): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_timing_stage.sv:74 `reg_low_seen` is assigned by two independent statements of one always_ff (first at line 70): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_timing_stage.sv:74 `reg_high_seen` is assigned by two independent statements of one always_ff (first at line 72): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_timing_stage.sv:80 `reg_pending_valid` is assigned by two independent statements of one always_ff (first at line 74): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR COM-13 m_vlsit_timer_timing_stage.sv:84 `reg_active_value` is assigned by two independent statements of one always_ff (first at line 80): merge them into one if / else-if chain or one case / casez with the priority written explicitly (COM-13, P37)
-ERROR R-100 m_vlsit_timer_apb_stream.sv:127 'reg_ack_toggle_timer' is loaded only under a parameter condition (PARA_ASYNC): in the build where it is false the register keeps its reset value and is inferred as a latch (DC ELAB-395); add a load that exists in every build (a per-clock default or the reset value when the feature is off) or move the register into the generate branch of the feature (R-100)
-ERROR R-100 m_vlsit_timer_apb_stream.sv:127 'reg_response_timer' is loaded only under a parameter condition (PARA_ASYNC): in the build where it is false the register keeps its reset value and is inferred as a latch (DC ELAB-395); add a load that exists in every build (a per-clock default or the reset value when the feature is off) or move the register into the generate branch of the feature (R-100)
-ERROR R-100 m_vlsit_timer_apb_stream.sv:127 'reg_timer_req_seen' is loaded only under a parameter condition (PARA_ASYNC): in the build where it is false the register keeps its reset value and is inferred as a latch (DC ELAB-395); add a load that exists in every build (a per-clock default or the reset value when the feature is off) or move the register into the generate branch of the feature (R-100)
+rtl_check: 12 file(s) | 0 ERROR, 144 WARN, 0 INFO
 WARN CMT-01 m_vlsit_csr_timer.sv:1738 no functional comment before this assign group
 WARN CMT-01 m_vlsit_csr_timer.sv:1904 no functional comment before this assign group
 WARN CMT-01 m_vlsit_csr_timer.sv:1942 no functional comment before this process
@@ -59,9 +7,144 @@ WARN CMT-01 m_vlsit_csr_timer.sv:1963 no functional comment before this process
 WARN CMT-01 m_vlsit_csr_timer.sv:1982 no functional comment before this process
 WARN CMT-01 m_vlsit_csr_timer.sv:1988 no functional comment before this assign group
 WARN CMT-01 m_vlsit_csr_timer.sv:2000 no functional comment before this process
-... 139 more (raise --limit or use --report FILE)
-RULES FAILED : COM-13, R-100
+WARN CMT-01 m_vlsit_csr_timer.sv:2006 no functional comment before this assign group
+WARN CMT-01 m_vlsit_csr_timer.sv:2011 no functional comment before this process
+WARN CMT-01 m_vlsit_csr_timer.sv:2017 no functional comment before this assign group
+WARN CMT-01 m_vlsit_csr_timer.sv:2037 no functional comment before this assign group
+WARN CMT-01 m_vlsit_csr_timer.sv:2043 no functional comment before this process
+WARN CMT-01 m_vlsit_csr_timer.sv:2049 no functional comment before this assign group
+WARN CMT-01 m_vlsit_csr_timer.sv:5667 no functional comment before this assign group
+WARN CMT-01 m_vlsit_csr_timer.sv:5676 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1347 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1425 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1426 no functional comment before this process
+WARN CMT-01 m_vlsit_timer.sv:1940 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1943 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1948 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1962 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1976 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:1990 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2004 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2018 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2032 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2046 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2074 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2078 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer.sv:2079 no functional comment before this process
+WARN CMT-01 m_vlsit_timer.sv:2114 no functional comment before this process
+WARN CMT-01 m_vlsit_timer.sv:2308 no functional comment before this process
+WARN CMT-01 m_vlsit_timer_apb_stream.sv:75 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_apb_stream.sv:77 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:133 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:137 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:139 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:147 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:151 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_channel.sv:332 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:178 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:183 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:191 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:194 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:209 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:211 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:220 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:234 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:236 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:238 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:240 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:246 no functional comment before this process
+WARN CMT-01 m_vlsit_timer_dma.sv:254 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:256 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:347 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_dma.sv:692 no functional comment before this assign group
+WARN CMT-01 m_vlsit_timer_timing_stage.sv:48 no functional comment before this assign group
+WARN NAM-08 m_vlsit_timer.sv:24 parameter 'PARA_COUNTER_WIDTH' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1193 signal 'w_pair_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer.sv:1220 signal 'w_counter' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1227 signal 'reg_counter_snapshot' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1228 signal 'reg_counter_snapshot_valid' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1229 signal 'w_counter_read_low' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1230 signal 'w_counter_read_high' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:1251 signal 'reg_arb_rr_pointer' spells out 'pointer'; NAM-08 writes 'ptr'
+WARN NAM-08 m_vlsit_timer.sv:1255 signal 'w_stream_write_timer' spells out 'write'; NAM-08 writes 'wr'
+WARN NAM-08 m_vlsit_timer.sv:1261 signal 'w_stream_error_timer' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer.sv:1267 signal 'w_dma_cap_req_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1268 signal 'w_dma_cap_burst_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1269 signal 'w_dma_cap_clr_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1270 signal 'w_dma_cmp_req_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1271 signal 'w_dma_cmp_burst_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1272 signal 'w_dma_cmp_clr_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer.sv:1273 signal 'w_dma_error_event' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer.sv:1441 instance 'u_timer_counter' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer.sv:2061 process label 'p_com_capture_arbiter' spells out 'arbiter'; NAM-08 writes 'arb'
+WARN NAM-08 m_vlsit_timer_apb_stream.sv:38 port 'o_write_timer' spells out 'write'; NAM-08 writes 'wr'
+WARN NAM-08 m_vlsit_timer_apb_stream.sv:44 port 'i_error_timer' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_apb_stream.sv:52 signal 'reg_response_timer' spells out 'response'; NAM-08 writes 'resp'
+WARN NAM-08 m_vlsit_timer_channel.sv:16 parameter 'PARA_COUNTER_WIDTH' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer_channel.sv:33 port 'i_timer_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_channel.sv:38 port 'i_timeout_threshold' spells out 'threshold'; NAM-08 writes 'thr'
+WARN NAM-08 m_vlsit_timer_channel.sv:43 port 'i_timeout_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_channel.sv:49 port 'i_force_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_counter.sv:16 parameter 'PARA_COUNTER_WIDTH' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer_counter.sv:23 port 'i_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_counter.sv:45 signal 'reg_enable_dly' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_counter.sv:49 signal 'w_next_count' spells out 'next'; NAM-08 writes 'nxt'
+WARN NAM-08 m_vlsit_timer_counter.sv:65 process label 'p_com_next_count' spells out 'next'; NAM-08 writes 'nxt'
+WARN NAM-08 m_vlsit_timer_counter.sv:77 process label 'p_ff_counter' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer_dma.sv:17 parameter 'PARA_COUNTER_WIDTH' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer_dma.sv:59 port 'i_stream_write' spells out 'write'; NAM-08 writes 'wr'
+WARN NAM-08 m_vlsit_timer_dma.sv:65 port 'o_stream_error' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_dma.sv:71 port 'o_dma_error_event' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_dma.sv:79 port 'o_cap_req_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:80 port 'o_cap_burst_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:81 port 'o_cap_clr_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:82 port 'o_cmp_req_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:83 port 'o_cmp_burst_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:84 port 'o_cmp_clr_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_dma.sv:108 signal 'reg_cap_record_index' spells out 'index'; NAM-08 writes 'idx'
+WARN NAM-08 m_vlsit_timer_dma.sv:109 signal 'reg_cap_beat_index' spells out 'index'; NAM-08 writes 'idx'
+WARN NAM-08 m_vlsit_timer_dma.sv:110 signal 'reg_cap_words_read' spells out 'read'; NAM-08 writes 'rd'
+WARN NAM-08 m_vlsit_timer_dma.sv:116 signal 'w_cap_request' spells out 'request'; NAM-08 writes 'req'
+WARN NAM-08 m_vlsit_timer_dma.sv:137 signal 'reg_cmp_beat_index' spells out 'index'; NAM-08 writes 'idx'
+WARN NAM-08 m_vlsit_timer_dma.sv:145 signal 'w_cmp_request' spells out 'request'; NAM-08 writes 'req'
+WARN NAM-08 m_vlsit_timer_dma.sv:160 signal 'reg_cap_error_event' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_dma.sv:161 signal 'reg_cmp_error_event' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_dma.sv:162 signal 'w_stream_read_data' spells out 'read'; NAM-08 writes 'rd'
+WARN NAM-08 m_vlsit_timer_dma.sv:163 signal 'w_stream_error' spells out 'error'; NAM-08 writes 'err'
+WARN NAM-08 m_vlsit_timer_dma.sv:165 signal 'w_stream_address_valid' spells out 'address'; NAM-08 writes 'addr'
+WARN NAM-08 m_vlsit_timer_dma.sv:295 process label 'p_com_stream_read' spells out 'read'; NAM-08 writes 'rd'
+WARN NAM-08 m_vlsit_timer_pwm_input.sv:16 parameter 'PARA_COUNTER_WIDTH' spells out 'counter'; NAM-08 writes 'cnt'
+WARN NAM-08 m_vlsit_timer_pwm_input.sv:23 port 'i_enable' spells out 'enable'; NAM-08 writes 'en'
+WARN NAM-08 m_vlsit_timer_record_fifo.sv:90 process label 'p_ff_fifo_status' spells out 'status'; NAM-08 writes 'sts'
+WARN NAM-08 m_vlsit_timer_timing_stage.sv:23 port 'i_write_low' spells out 'write'; NAM-08 writes 'wr'
+WARN NAM-08 m_vlsit_timer_timing_stage.sv:24 port 'i_write_high' spells out 'write'; NAM-08 writes 'wr'
+WARN PAR-03 m_vlsit_csr_timer.sv:1738 literal 8 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:661 literal 32'd64 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1336 literal 64 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1344 literal 64 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1347 literal 64 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1461 literal 32'd2 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1462 literal 32'd4 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1463 literal 32'd6 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer.sv:1464 literal 32'd8 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_apb_stream.sv:72 literal 4 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_apb_stream.sv:74 literal 4 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:201 literal 32 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:239 literal 32 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:241 literal 3'd4 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:244 literal 64 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:285 literal 2'd2 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:286 literal 32 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:291 literal 2'd3 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_dma.sv:328 literal 2'd2 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_input_filter.sv:56 literal 6'd2 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_input_filter.sv:57 literal 3'd2 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_input_filter.sv:58 literal 3'd3 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_input_filter.sv:59 literal 3'd4 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_input_filter.sv:60 literal 3'd5 may be a magic number (P10); name it with a parameter, localparam or enum member
+WARN PAR-03 m_vlsit_timer_timing_stage.sv:46 literal 32 may be a magic number (P10); name it with a parameter, localparam or enum member
+RULES FAILED : none
 RULES WARNED : CMT-01, NAM-08, PAR-03
-RULES CLEAN  : ARI-04, ARI-05, CMT-05, COM-02, COM-03, COM-04, COM-06, COM-07, COM-09, COM-10, COM-11, COM-12, ENM-01, ENM-03, ENM-04, ENM-05, ENM-06, FIL-01, FIL-02, FIL-03, FIL-04, FIL-05, FIL-06, HIE-01, HIE-03, HIE-05, NAM-07, NAM-09, NAM-TBL, P1, P11, P12, P13, P14, P17, P18, P19, P2, P20, P21, P22, P24, P25, P26, P27, P29, P3, P30, P31, P32, P33, P34, P35, P36, P37, P4, P6, P7, PAR-01, PAR-02, R-019, R-027, R-032, R-035, R-036, R-038, R-071, R-072, SCP-01, SEC-8.1, SEQ-01, TYP-02, TYP-06, TYP-07
+RULES CLEAN  : ARI-04, ARI-05, CMT-05, COM-02, COM-03, COM-04, COM-06, COM-07, COM-09, COM-10, COM-11, COM-12, COM-13, ENM-01, ENM-03, ENM-04, ENM-05, ENM-06, FIL-01, FIL-02, FIL-03, FIL-04, FIL-05, FIL-06, HIE-01, HIE-03, HIE-05, NAM-07, NAM-09, NAM-TBL, P1, P11, P12, P13, P14, P17, P18, P19, P2, P20, P21, P22, P24, P25, P26, P27, P29, P3, P30, P31, P32, P33, P34, P35, P36, P37, P4, P6, P7, PAR-01, PAR-02, R-019, R-027, R-032, R-035, R-036, R-038, R-071, R-072, R-100, SCP-01, SEC-8.1, SEQ-01, TYP-02, TYP-06, TYP-07
 NOT CHECKED BY THIS SCRIPT (lint or manual): see `coverage`.
-RESULT: FAIL
+RESULT: PASS

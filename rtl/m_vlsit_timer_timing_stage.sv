@@ -22,8 +22,7 @@ module m_vlsit_timer_timing_stage #(
   // CSR word-write events and the resulting stored value
   input  wire                         i_write_low,
   input  wire                         i_write_high,
-  input  wire  [31:0]                 i_value_low,
-  input  wire  [31:0]                 i_value_high,
+  input  wire  [PARA_VALUE_WIDTH-1:0] i_value,
 
   // Value-activation event and value state
   input  wire                         i_activate,
@@ -41,18 +40,12 @@ module m_vlsit_timer_timing_stage #(
   logic [PARA_VALUE_WIDTH-1:0] reg_active_value;
   logic [PARA_VALUE_WIDTH-1:0] reg_pending_value;
   logic w_pair_complete;
-  logic [PARA_VALUE_WIDTH-1:0] w_new_value;
+  logic w_pending_commit;
 
   // A 32-bit profile completes on its low word; a 64-bit profile requires both write events.
   assign w_pair_complete = (PARA_VALUE_WIDTH == 32) ? i_write_low :
                            ((reg_low_seen | i_write_low) & (reg_high_seen | i_write_high));
-  generate
-    if (PARA_VALUE_WIDTH == 32) begin : gen_value_32
-      assign w_new_value = i_value_low;
-    end else begin : gen_value_64
-      assign w_new_value = {i_value_high, i_value_low};
-    end
-  endgenerate
+  assign w_pending_commit = i_activate & reg_pending_valid;
   assign o_active_value = reg_active_value;
   assign o_pending_value = reg_pending_value;
   assign o_pending_valid = reg_pending_valid;
@@ -67,22 +60,28 @@ module m_vlsit_timer_timing_stage #(
       reg_active_value <= '0;
       reg_pending_value <= '0;
     end else begin
-      if (i_write_low)
-        reg_low_seen <= 1'b1;
-      if (i_write_high)
-        reg_high_seen <= 1'b1;
-      if (w_pair_complete) begin
-        reg_pending_value <= w_new_value;
-        reg_pending_valid <= 1'b1;
+      if (w_pair_complete)
         reg_low_seen <= 1'b0;
+      else if (i_write_low)
+        reg_low_seen <= 1'b1;
+
+      if (w_pair_complete)
         reg_high_seen <= 1'b0;
-      end
-      if (i_activate & reg_pending_valid) begin
-        reg_active_value <= reg_pending_value;
+      else if (i_write_high)
+        reg_high_seen <= 1'b1;
+
+      if (w_pair_complete)
+        reg_pending_value <= i_value;
+
+      if (w_pending_commit)
         reg_pending_valid <= 1'b0;
-      end
+      else if (w_pair_complete)
+        reg_pending_valid <= 1'b1;
+
       if (i_dma_update)
         reg_active_value <= i_dma_value;
+      else if (w_pending_commit)
+        reg_active_value <= reg_pending_value;
     end
   end
 

@@ -89,7 +89,10 @@ module m_vlsit_timer_channel #(
   logic reg_rearm_cmd_prev;
   logic w_capture_edge;
   logic w_trigger_edge;
+  logic w_opm_mode_on;
   logic w_opm_accept;
+  logic w_opm_auto_rearm;
+  logic w_opm_sw_rearm;
   logic w_delay_done;
   logic w_width_done;
   logic w_pwm_active;
@@ -127,43 +130,53 @@ module m_vlsit_timer_channel #(
   assign o_compare_event  = i_timer_enable & i_timer_tick &
                             ((i_mode == LPARA_MODE_CMP[2:0]) | (i_mode == LPARA_MODE_PWM[2:0])) &
                             (i_count == i_compare);
-  assign w_opm_accept = i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]) &
+  assign w_opm_mode_on = i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]);
+  assign w_opm_accept = w_opm_mode_on &
                         reg_opm_active_mode & (reg_fsm_opm_current_state == ENUM_ST_IDLE) &
                         reg_opm_armed & w_trigger_edge;
   assign w_delay_done = (reg_opm_active_delay == '0) |
                         ((reg_opm_elapsed + 1'b1) >= reg_opm_active_delay);
   assign w_width_done = (reg_opm_active_width == '0) |
                         ((reg_opm_elapsed + 1'b1) >= reg_opm_active_width);
+  // Rearm sources: the end of a pulse in automatic mode, or a software command while idle.
+  assign w_opm_auto_rearm = (reg_fsm_opm_current_state == ENUM_ST_PULSE) & i_timer_tick &
+                            w_width_done & ~i_opm_sw_rearm_en;
+  // A software rearm needs a rising edge of the command.
+  assign w_opm_sw_rearm   = i_opm_sw_rearm_en & i_opm_rearm_cmd & ~reg_rearm_cmd_prev &
+                            (reg_fsm_opm_current_state == ENUM_ST_IDLE);
   assign o_opm_busy   = (reg_fsm_opm_current_state != ENUM_ST_IDLE);
   // Armed reports that a trigger can be accepted now.
   assign o_opm_armed  = reg_opm_armed & reg_opm_active_mode & i_timer_enable &
                         (i_mode == LPARA_MODE_OPM[2:0]) & (reg_fsm_opm_current_state == ENUM_ST_IDLE);
   assign o_timeout_event = reg_timeout_event;
 
-  // One-pulse next-state logic: a busy trigger is ignored and only an idle channel can accept one.
+  // One-pulse next-state logic: a busy trigger is ignored, only an idle channel accepts one, and
+  // leaving the one-pulse mode returns to idle from every state.
   always_comb begin : p_com_opm_nxt
     w_fsm_opm_nxt_state = reg_fsm_opm_current_state;
-    case (reg_fsm_opm_current_state)
-      ENUM_ST_IDLE: begin
-        if (w_opm_accept) begin
-          if (i_compare == '0)
-            w_fsm_opm_nxt_state = ENUM_ST_PULSE;
-          else
-            w_fsm_opm_nxt_state = ENUM_ST_DELAY;
-        end
-      end
-      ENUM_ST_DELAY: begin
-        if (i_timer_tick & w_delay_done)
-          w_fsm_opm_nxt_state = ENUM_ST_PULSE;
-      end
-      ENUM_ST_PULSE: begin
-        if (i_timer_tick & w_width_done)
-          w_fsm_opm_nxt_state = ENUM_ST_IDLE;
-      end
-      default: w_fsm_opm_nxt_state = ENUM_ST_IDLE;
-    endcase
-    if (!i_timer_enable | (i_mode != LPARA_MODE_OPM[2:0]))
+    if (~w_opm_mode_on) begin
       w_fsm_opm_nxt_state = ENUM_ST_IDLE;
+    end else begin
+      case (reg_fsm_opm_current_state)
+        ENUM_ST_IDLE: begin
+          if (w_opm_accept) begin
+            if (i_compare == '0)
+              w_fsm_opm_nxt_state = ENUM_ST_PULSE;
+            else
+              w_fsm_opm_nxt_state = ENUM_ST_DELAY;
+          end
+        end
+        ENUM_ST_DELAY: begin
+          if (i_timer_tick & w_delay_done)
+            w_fsm_opm_nxt_state = ENUM_ST_PULSE;
+        end
+        ENUM_ST_PULSE: begin
+          if (i_timer_tick & w_width_done)
+            w_fsm_opm_nxt_state = ENUM_ST_IDLE;
+        end
+        default: w_fsm_opm_nxt_state = ENUM_ST_IDLE;
+      endcase
+    end
   end
 
   // The one-pulse current state is held in its own sequential process for FSM extraction.
@@ -192,7 +205,7 @@ module m_vlsit_timer_channel #(
     end else begin
       reg_timeout_event <= 1'b0;
       reg_rearm_cmd_prev <= i_opm_rearm_cmd;
-      reg_opm_active_mode <= i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]);
+      reg_opm_active_mode <= w_opm_mode_on;
 
       // The compare output level starts at 0 each time the timer or the compare mode starts.
       if (~i_timer_enable | (i_mode != LPARA_MODE_CMP[2:0])) begin
@@ -245,20 +258,18 @@ module m_vlsit_timer_channel #(
         end
       endcase
 
-      casez ({~i_timer_enable | (i_mode != LPARA_MODE_OPM[2:0]), w_opm_accept,
+      casez ({~w_opm_mode_on, w_opm_accept,
               i_timer_tick & (reg_fsm_opm_current_state == ENUM_ST_DELAY) & w_delay_done,
               i_timer_tick & ((reg_fsm_opm_current_state == ENUM_ST_DELAY) |
                               (reg_fsm_opm_current_state == ENUM_ST_PULSE)),
               reg_fsm_opm_current_state == ENUM_ST_IDLE})
         5'b1????: begin
-        reg_opm_elapsed <= '0;
-        reg_opm_armed   <= 1'b1;
+          reg_opm_elapsed <= '0;
         end
         5'b01???: begin
           reg_opm_elapsed      <= '0;
           reg_opm_active_delay <= i_compare;
           reg_opm_active_width <= i_opm_width;
-          reg_opm_armed        <= ~i_opm_sw_rearm_en;
         end
         5'b001??: begin
           reg_opm_elapsed <= '0;
@@ -272,18 +283,14 @@ module m_vlsit_timer_channel #(
         default: reg_opm_elapsed <= reg_opm_elapsed;
       endcase
 
-      if (i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]) &
-          (reg_fsm_opm_current_state == ENUM_ST_PULSE) & i_timer_tick & w_width_done &
-          ~i_opm_sw_rearm_en)
-        reg_opm_armed <= 1'b1;
-      if (i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]) & i_opm_sw_rearm_en &
-          i_opm_rearm_cmd & ~reg_rearm_cmd_prev &
-          (reg_fsm_opm_current_state == ENUM_ST_IDLE))
-        reg_opm_armed <= 1'b1;
-      if (i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]) & w_opm_accept)
-        reg_opm_armed <= 1'b0;
-      if (i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]) & ~reg_opm_active_mode)
-        reg_opm_armed <= ~i_opm_sw_rearm_en;
+      // Armed state: set outside the mode, loaded when the mode starts, used up by a trigger.
+      casez ({~w_opm_mode_on, ~reg_opm_active_mode, w_opm_accept, w_opm_auto_rearm | w_opm_sw_rearm})
+        4'b1???: reg_opm_armed <= 1'b1;
+        4'b01??: reg_opm_armed <= ~i_opm_sw_rearm_en;
+        4'b001?: reg_opm_armed <= 1'b0;
+        4'b0001: reg_opm_armed <= 1'b1;
+        default: reg_opm_armed <= reg_opm_armed;
+      endcase
     end
   end
 
