@@ -688,6 +688,7 @@ Follow VLSIT RTL Design Rules v2 and IEEE 1800-2017 synthesizable subset. Naming
 | `m_vlsit_timer` | Structural top; APB4, shared counter, channel array, stream ports, DMA handshakes, IRQ |
 | `m_vlsit_timer_counter` | Shared up/down counter, 16-bit prescaler, PERIOD reload and update event; the end-of-period and prescaler results are registered one clock ahead |
 | `m_vlsit_timer_inc_match` | Test of value + 1 against a target without a carry chain; used by the counter and the channels |
+| `m_vlsit_timer_rr_search` | Round-robin search for the next capture FIFO |
 | `m_vlsit_timer_channel` | One channel's capture/compare/PWM/one-pulse state and output selection |
 | `m_vlsit_timer_input_filter` | Per-input synchronization wrapper and configurable divider/N-sample filter |
 | `m_vlsit_timer_capture_fifo` | Four-entry per-channel capture queue and overrun tracking |

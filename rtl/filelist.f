@@ -14,6 +14,7 @@ m_vlsit_timer_input_filter.sv
 m_vlsit_timer_capture_fifo.sv
 m_vlsit_timer_record_fifo.sv
 m_vlsit_timer_inc_match.sv
+m_vlsit_timer_rr_search.sv
 m_vlsit_timer_counter.sv
 m_vlsit_timer_timing_stage.sv
 m_vlsit_timer_channel.sv
