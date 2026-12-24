@@ -155,6 +155,39 @@
     count_high(0, 100, hi); chk(hi == 70, $sformatf("PWM high %0d after hold, expected 70", hi));
   endtask
 
+  // Two complete values are written back to back at every position of one 50-clock period, so the
+  // second write also completes in the update clock that applies the first. The last value must win.
+  task automatic t_write_at_update(input bit use_period);
+    int hi;
+    int lost;
+    bit ok;
+    lost = 0;
+    wrt(A_PER, 64'd49); wrt(A_CMP0, 64'd15);
+    wr(A_CFG0, 32'h0000_0003);
+    wr(A_CTRL, 32'd1);
+    tclk(110);
+    for (int off = 0; off < 50; off++) begin
+      wait_sig(2, 1'b0, 200, ok); chk(ok, "PWM output stays high");
+      wait_sig(2, 1'b1, 200, ok); chk(ok, "PWM output stays low");
+      tclk(off);
+      if (use_period) begin
+        wrt(A_PER, 64'd99); wrt(A_PER, 64'd74);
+        tclk(180);
+        count_high(0, 300, hi);
+        if (hi != 60) lost++;
+        wrt(A_PER, 64'd49);
+      end else begin
+        wrt(A_CMP0, 64'd25); wrt(A_CMP0, 64'd35);
+        tclk(105);
+        count_high(0, 50, hi);
+        if (hi != 35) lost++;
+        wrt(A_CMP0, 64'd15);
+      end
+      tclk(105);
+    end
+    chk(lost == 0, $sformatf("last value not used for %0d of 50 write positions", lost));
+  endtask
+
   task automatic t_v022(input int n);
     case (n)
       20: t_cpu_capture();
@@ -166,7 +199,9 @@
       26: t_dma_off();
       27: t_dma_stop();
       28: t_dma_hold();
+      29: t_write_at_update(1'b0);
       121: t_load(1'b1);
+      129: t_write_at_update(1'b1);
       default: skipped = 1'b1;
     endcase
   endtask

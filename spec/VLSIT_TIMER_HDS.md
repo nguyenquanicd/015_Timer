@@ -37,7 +37,7 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.19 | 2026-11-04 | Replaced the DMA-330 peripheral request interface by two 4-phase level req/ack pairs (`o_dma_cap_req`/`i_dma_cap_ack`, `o_dma_cmp_req`/`i_dma_cmp_ack`); removed the DMA-330 type, last, ready and flush signals; added the self-clearing `tmr_dma_cfg.cap_clr`/`cmp_clr` bits and the `cap_clr_busy`/`cmp_clr_busy` status bits for recovery; a valid ack is the burst-complete ack; an early or spurious ack raises the `dperr` cause and holds the group in an error state until cleared. CSR workbook v0.19 enables the `Register Event Sideband` generator key (APB-CSR-Generator v3.0). Added DEC-040 and a directed req/ack test. |
 | 0.20 | 2026-11-05 | Replaced the eight fixed capture-input and output pins by the buses `i_capture_ch` (width `PARA_CAPTURE_COUNT`) and `o_timer_ch` (width `PARA_OUTPUT_COUNT`), two independent parameters of 1 to 8 (default 4). The channel units, CSR banks and IRQ causes are unchanged; the number of units is `LPARA_CHANNEL_COUNT`, the larger of the two parameters. Added DEC-041. Raising the limit to 16 is not done (needs CSR, tag, IRQ and selector changes). |
 | 0.21 | 2026-11-05 | Recorded the APB-CSR-Generator v3.3 refresh in `rtl/`, including the generated synchronizer adapter and verified workbook manifest. Removed pseudo-placeholder angle brackets from module naming descriptions so the specification checker passes. The earlier `rtl/` set is retained. The 93-register map and Timer behavior are unchanged. |
-| 0.22 | 2026-12-24 | Fixed the defects PB-01 to PB-18 of the 2026-12-23 implementation review. Added start and load behavior, `upd_hold`, `load`, `dbg_en`, `cap_en`, `cmp_en`, CPU capture registers, `tmr_version`, `tmr_param`, and the input `i_dbg_halt` (CSR workbook v0.20, 99 registers). Timer outputs come from flops. Defined `cqovf`, `mqovf` and `dperr` exactly. Corrected module, field and signal names. Added an SDC template, TEST-022, REQ-IF-006 and DEC-042 to DEC-044. |
+| 0.22 | 2026-12-24 | Fixed the defects PB-01 to PB-18 of the 2026-12-23 implementation review. Added start and load behavior, `upd_hold`, `load`, `dbg_en`, `cap_en`, `cmp_en`, CPU capture registers, `tmr_version`, `tmr_param`, and the input `i_dbg_halt` (CSR workbook v0.20, 99 registers). Timer outputs come from flops. Defined `cqovf`, `mqovf` and `dperr` exactly. Corrected module, field and signal names. A timing value written in the same clock as an update stays pending instead of being lost. Added an SDC template, TEST-022, REQ-IF-006 and DEC-042 to DEC-044. |
 
 ## Document map
 
@@ -655,6 +655,7 @@ The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update wr
 | Invalid mode/filter | Unsupported configuration | Safe output and optional status | Correct while disabled |
 | APB error | Invalid address/strobe/protection | APB response per final profile | Correct software access |
 | DMA protocol / clear | ack before the burst is complete, ack with an invalid record, ack with no request, or a clear request | The first three raise `dperr`, do not pop or commit, drop req, and hold the group in an error state; software sets `cap_clr`/`cmp_clr`, the Timer discards local queue/transaction state, waits for FIFO reset-busy completion, and loads 0 into the bit | Stop the DMA, clear, then reinitialize the DMA program |
+| New timing value completes in the update clock | A PERIOD, compare, timeout or one-pulse-width write completes in the clock that activates an older pending value | The older value becomes active and the new value stays pending until the next activation | None needed |
 | Interrupt event and W1C clear on same cycle | A hardware event and software clear target the same raw cause | Set-dominant: the new event remains pending after the clear | Service the cause and clear it again after the event is handled |
 | Reset coincident with an event or write | A local active-low reset is asserted | Reset dominates and clears the local sticky state; the SoC must quiesce DMA and APB stream accesses before reset | Release reset synchronously and reinitialize |
 
@@ -707,8 +708,8 @@ The structural decomposition and module/port plan were approved by the designer 
 |---|---|
 | Verilator lint, four configurations | 0 errors, 18 or 19 warnings: 17 in the common library and 1 or 2 in the generated CSR file |
 | VLSIT RTL rule check | 0 errors, 144 warnings (naming, comments and named constants) |
-| Top-level simulation, six configurations | 159 runs pass, 0 fail, 9 not applicable |
-| Yosys equivalence of the restructured RTL with the first v0.22 release, three configurations | Proven |
+| Top-level simulation, six configurations | 171 runs pass, 0 fail, 9 not applicable |
+| Yosys equivalence of the restructured RTL with the first v0.22 release, three configurations | Proven before the fix of the write at an update boundary, which changes the function on purpose |
 | CDC, RDC, formal property check, synthesis, STA, coverage | Not run |
 
 ### 14.3 Synthesis assumptions

@@ -61,10 +61,18 @@ The code was restructured without a change of function. The table compares it wi
 - Remaining lint warnings: 17 in `000_Common`, and 1 or 2 in the generated CSR file (`i_apb_pprot[2,0]`, which the APB protection check does not need, and `w_rd_ack_fall`, a generator output used only in the asynchronous profile). They need a change of the library or of the generator.
 - Yosys equivalence check against v0.22, two-value logic: each changed block is proven at 32 and 64 bits, and the whole IP is proven in three configurations: default, 3 inputs with 2 outputs, and 64-bit asynchronous.
 
+## Write lost at an update boundary
+
+Found during the cleanup and also present in the first v0.22 release. In `m_vlsit_timer_timing_stage`, a value whose write completed in the same clock in which an older pending value became active was lost: clearing the pending flag had priority over setting it. PERIOD, compare, timeout and one-pulse width use this block.
+
+- Fix: the new value has priority, so it stays pending and becomes active at the next activation.
+- Tests 29 (compare) and 129 (PERIOD) write two values back to back at each of 50 positions in a 50-clock period. In configurations A and D the old RTL loses the last value at 1 to 4 positions, and the fixed RTL at none.
+- Timeout and one-pulse width have no top-level test of this case; they use the same block.
+- After the fix: 171 pass, 0 fail, 9 not applicable in six configurations. The rule check and lint results do not change.
+
 ## Open items
 
 - Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.
 - Clock frequency target: a project decision.
 - The waveform figures were not redrawn. In them, timer outputs change one clock earlier than in v0.22, and WF-011 uses older signal names.
 - Independent period per channel: not included.
-- New finding, also present in v0.22 and not fixed: in `m_vlsit_timer_timing_stage`, a value whose write completes in the same clock in which an older pending value becomes active is lost. A block-level simulation shows it. It affects PERIOD, compare, timeout and one-pulse width.

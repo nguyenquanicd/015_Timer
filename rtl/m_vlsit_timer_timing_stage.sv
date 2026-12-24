@@ -73,10 +73,11 @@ module m_vlsit_timer_timing_stage #(
       if (w_pair_complete)
         reg_pending_value <= i_value;
 
-      if (w_pending_commit)
-        reg_pending_valid <= 1'b0;
-      else if (w_pair_complete)
+      // A new value wins, so it stays pending when an older one is activated in the same clock.
+      if (w_pair_complete)
         reg_pending_valid <= 1'b1;
+      else if (w_pending_commit)
+        reg_pending_valid <= 1'b0;
 
       if (i_dma_update)
         reg_active_value <= i_dma_value;
