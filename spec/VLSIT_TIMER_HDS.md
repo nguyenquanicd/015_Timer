@@ -705,10 +705,11 @@ The structural decomposition and module/port plan were approved by the designer 
 
 | Check | Result |
 |---|---|
-| Verilator lint, four configurations | 0 errors, 41 to 43 warnings; no warning added to v0.21 |
-| VLSIT RTL rule check | 52 errors (49 COM-13, 3 R-100), all of a kind already present in v0.21 (54 errors) |
+| Verilator lint, four configurations | 0 errors, 18 or 19 warnings: 17 in the common library and 1 or 2 in the generated CSR file |
+| VLSIT RTL rule check | 0 errors, 144 warnings (naming, comments and named constants) |
 | Top-level simulation, six configurations | 159 runs pass, 0 fail, 9 not applicable |
-| CDC, RDC, formal, synthesis, STA, coverage | Not run |
+| Yosys equivalence of the restructured RTL with the first v0.22 release, three configurations | Proven |
+| CDC, RDC, formal property check, synthesis, STA, coverage | Not run |
 
 ### 14.3 Synthesis assumptions
 

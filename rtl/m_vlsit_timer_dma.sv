@@ -116,6 +116,10 @@ module m_vlsit_timer_dma #(
   logic w_cap_request;
   logic w_cap_start;
   logic w_cap_copy;
+  logic w_cap_copy_last;
+  logic w_cap_clear;
+  logic w_cap_flush;
+  logic w_cap_beat_last;
   logic w_cap_stream_access;
   logic w_cap_stream_handshake;
   logic w_cap_ack_spurious;
@@ -132,7 +136,6 @@ module m_vlsit_timer_dma #(
   logic [2:0] reg_cmp_received;
   logic [1:0] reg_cmp_beat_index;
   logic [31:0] reg_cmp_tag;
-  logic [31:0] reg_cmp_value_low;
   logic reg_cmp_active;
   logic reg_cmp_invalid;
   logic reg_cmp_batch_valid;
@@ -147,6 +150,11 @@ module m_vlsit_timer_dma #(
   logic w_cmp_ack_spurious;
   logic w_cmp_ack_good;
   logic w_cmp_commit;
+  logic w_cmp_clear;
+  logic w_cmp_beat_step;
+  logic w_cmp_record_end;
+  logic w_cmp_record_bad;
+  logic w_cmp_value_fits_psc;
   logic w_cmp_clr_busy;
   logic [LPARA_RECORD_W-1:0] w_cmp_record_input;
   logic reg_cap_error_event;
@@ -184,8 +192,15 @@ module m_vlsit_timer_dma #(
   assign w_cmp_commit  = (reg_fsm_cmp_current_state == ENUM_ST_DMA_REQ) & i_dma_cmp_ack & w_cmp_ack_good;
 
   assign w_cap_copy = reg_cap_copying & i_cap_valid;
+  assign w_cap_copy_last = w_cap_copy & ((reg_cap_fill_count + 1'b1) >= reg_cap_expected);
+  // CLEAR state decodes of both groups.
+  assign w_cap_clear = (reg_fsm_cap_current_state == ENUM_ST_DMA_CLEAR);
+  assign w_cmp_clear = (reg_fsm_cmp_current_state == ENUM_ST_DMA_CLEAR);
+  // A clear and the release of a finished burst both empty the reservation.
+  assign w_cap_flush = w_cap_clear | w_cap_release;
+  assign w_cap_beat_last = (reg_cap_beat_index == ((PARA_COUNTER_WIDTH == 32) ? 2'd1 : 2'd2));
   assign o_cap_pop = w_cap_copy;
-  assign o_cap_flush_clear = (reg_fsm_cap_current_state == ENUM_ST_DMA_CLEAR);
+  assign o_cap_flush_clear = w_cap_clear;
   assign o_cap_clr_done = (reg_fsm_cap_current_state == ENUM_ST_DMA_DONE);
   assign o_cmp_clr_done = (reg_fsm_cmp_current_state == ENUM_ST_DMA_DONE);
   assign w_cap_clr_busy = (reg_fsm_cap_current_state == ENUM_ST_DMA_CLEAR) |
@@ -224,39 +239,56 @@ module m_vlsit_timer_dma #(
                                  (reg_cap_words_read == (reg_cap_expected * (PARA_COUNTER_WIDTH == 32 ? 2 : 3)));
   assign w_compare_stream_room = (reg_cmp_received < reg_cmp_expected) &
                                  (reg_cmp_received < 3'd4);
+  // The low value word is stored only when a 64-bit value needs a third beat.
   generate
     if (PARA_COUNTER_WIDTH == 64) begin : gen_cmp_record_64
+      logic [31:0] reg_cmp_value_low;
+      always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_value_low
+        if (!i_rst_n_timer)
+          reg_cmp_value_low <= '0;
+        else if (w_cmp_clear)
+          reg_cmp_value_low <= '0;
+        else if (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd1))
+          reg_cmp_value_low <= i_stream_wdata;
+      end
       assign w_cmp_record_input = {reg_cmp_tag, i_stream_wdata, reg_cmp_value_low};
     end else begin : gen_cmp_record_32
       assign w_cmp_record_input = {reg_cmp_tag, i_stream_wdata};
     end
   endgenerate
 
-  function automatic logic w_cmp_record_valid(input logic [LPARA_RECORD_W-1:0] i_record);
-    logic [31:0] w_tag;
-    logic [PARA_COUNTER_WIDTH-1:0] w_value;
+  // A record is valid when its target exists and, for the prescaler, its value fits in 16 bits.
+  function automatic logic w_cmp_record_valid(input logic [31:0] i_tag, input logic i_value_fits_psc);
     begin
-      w_tag = i_record[PARA_COUNTER_WIDTH+31:PARA_COUNTER_WIDTH];
-      w_value = i_record[PARA_COUNTER_WIDTH-1:0];
-      case (w_tag[4:3])
-        2'b00: w_cmp_record_valid = (w_tag[31:5] == '0) &
-                                    ({1'b0, w_tag[2:0]} < PARA_OUTPUT_COUNT[3:0]);
-        2'b01: w_cmp_record_valid = (w_tag[31:5] == '0) &
-                                    (w_tag[2:0] == '0);
-        2'b10: w_cmp_record_valid = (w_tag[31:5] == '0) &
-                                    (w_tag[2:0] == '0) &
-                                    (w_value[PARA_COUNTER_WIDTH-1:16] == '0);
-        2'b11: w_cmp_record_valid = (w_tag[31:5] == '0) &
-                                    ({1'b0, w_tag[2:0]} < PARA_OUTPUT_COUNT[3:0]);
+      case (i_tag[4:3])
+        2'b00: w_cmp_record_valid = (i_tag[31:5] == '0) &
+                                    ({1'b0, i_tag[2:0]} < PARA_OUTPUT_COUNT[3:0]);
+        2'b01: w_cmp_record_valid = (i_tag[31:5] == '0) &
+                                    (i_tag[2:0] == '0);
+        2'b10: w_cmp_record_valid = (i_tag[31:5] == '0) &
+                                    (i_tag[2:0] == '0) & i_value_fits_psc;
+        2'b11: w_cmp_record_valid = (i_tag[31:5] == '0) &
+                                    ({1'b0, i_tag[2:0]} < PARA_OUTPUT_COUNT[3:0]);
         default: w_cmp_record_valid = 1'b0;
       endcase
     end
   endfunction
 
   // Validate record tags and payload constraints before accepting a staged command.
-  always_comb begin : p_com_cmp_tag_valid
-    w_cmp_tag_valid = w_cmp_record_valid(w_cmp_record_input);
-  end
+  assign w_cmp_value_fits_psc = (w_cmp_record_input[PARA_COUNTER_WIDTH-1:16] == '0);
+  assign w_cmp_tag_valid = w_cmp_record_valid(reg_cmp_tag, w_cmp_value_fits_psc);
+
+  // Write beats: the tag comes first and the last value word ends the record.
+  assign w_cmp_beat_step = w_cmp_stream_handshake & ~reg_cmp_beat_index[1];
+  // A record ends at beat 1 with a 32-bit value and at beat 2 with a 64-bit value.
+  assign w_cmp_record_end = w_cmp_stream_handshake &
+                            ((reg_cmp_beat_index == 2'd2) |
+                             ((reg_cmp_beat_index == 2'd1) & (PARA_COUNTER_WIDTH == 32)));
+  // A bad tag, a bad value, or an unknown beat position makes the burst invalid.
+  assign w_cmp_record_bad = (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd0) &
+                             (i_stream_wdata[31:5] != '0)) |
+                            (w_cmp_record_end & ~w_cmp_tag_valid) |
+                            (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd3));
 
   // Stream response data: metadata, low value word, then high value word for 64-bit records.
   // Stream beats are refused while either group is clearing.
@@ -395,74 +427,96 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // Reserve capture records when req rises and retain them until ack completes the burst.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cap_dma
+  // Capture burst status: a start opens a reservation, the last copied record fills it, and a
+  // release or a clear ends it.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cap_sts
     if (!i_rst_n_timer) begin
       reg_cap_expected <= 3'd1;
+      reg_cap_active <= 1'b0;
+      reg_cap_copying <= 1'b0;
+      reg_cap_filled <= 1'b0;
+    end else begin
+      if (w_cap_clear)
+        reg_cap_expected <= 3'd1;
+      else if (w_cap_start)
+        reg_cap_expected <= w_cap_cfg_records;
+
+      if (w_cap_flush)
+        reg_cap_active <= 1'b0;
+      else if (w_cap_start)
+        reg_cap_active <= 1'b1;
+
+      if (w_cap_flush | w_cap_copy_last)
+        reg_cap_copying <= 1'b0;
+      else if (w_cap_start)
+        reg_cap_copying <= 1'b1;
+
+      casez ({w_cap_flush, w_cap_copy_last, w_cap_start})
+        3'b1??: reg_cap_filled <= 1'b0;
+        3'b01?: reg_cap_filled <= 1'b1;
+        3'b001: reg_cap_filled <= 1'b0;
+        default: reg_cap_filled <= reg_cap_filled;
+      endcase
+    end
+  end
+
+  // Capture burst counters: records copied, words read, and the position of the next read beat.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cap_count
+    if (!i_rst_n_timer) begin
       reg_cap_fill_count <= '0;
       reg_cap_record_index <= '0;
       reg_cap_beat_index <= '0;
       reg_cap_words_read <= '0;
-      reg_cap_active <= 1'b0;
-      reg_cap_copying <= 1'b0;
-      reg_cap_filled <= 1'b0;
-      reg_cap_error_event <= 1'b0;
     end else begin
-      reg_cap_error_event <= 1'b0;
-      if (w_cap_start) begin
-        reg_cap_expected <= w_cap_cfg_records;
-        reg_cap_fill_count <= '0;
-        reg_cap_record_index <= '0;
-        reg_cap_beat_index <= '0;
-        reg_cap_words_read <= '0;
-        reg_cap_active <= 1'b1;
-        reg_cap_copying <= 1'b1;
-        reg_cap_filled <= 1'b0;
-      end
-      if (w_cap_copy) begin
-        reg_cap_reserved[reg_cap_fill_count[1:0]] <= i_cap_head;
-        if ((reg_cap_fill_count + 1'b1) >= reg_cap_expected) begin
-          reg_cap_fill_count <= reg_cap_fill_count + 1'b1;
-          reg_cap_copying <= 1'b0;
-          reg_cap_filled <= 1'b1;
-        end else begin
-          reg_cap_fill_count <= reg_cap_fill_count + 1'b1;
-        end
-      end
-      if (w_cap_stream_handshake) begin
-        reg_cap_words_read <= reg_cap_words_read + 1'b1;
-        if (reg_cap_beat_index == ((PARA_COUNTER_WIDTH == 32) ? 2'd1 : 2'd2)) begin
+      casez ({w_cap_flush, w_cap_copy, w_cap_start})
+        3'b1??: reg_cap_fill_count <= '0;
+        3'b01?: reg_cap_fill_count <= reg_cap_fill_count + 1'b1;
+        3'b001: reg_cap_fill_count <= '0;
+        default: reg_cap_fill_count <= reg_cap_fill_count;
+      endcase
+
+      casez ({w_cap_flush, w_cap_stream_handshake & w_cap_beat_last, w_cap_start})
+        3'b1??: reg_cap_record_index <= '0;
+        3'b01?: reg_cap_record_index <= reg_cap_record_index + 1'b1;
+        3'b001: reg_cap_record_index <= '0;
+        default: reg_cap_record_index <= reg_cap_record_index;
+      endcase
+
+      casez ({w_cap_flush, w_cap_stream_handshake, w_cap_start})
+        3'b1??: begin
           reg_cap_beat_index <= '0;
-          reg_cap_record_index <= reg_cap_record_index + 1'b1;
-        end else begin
-          reg_cap_beat_index <= reg_cap_beat_index + 1'b1;
+          reg_cap_words_read <= '0;
         end
-      end
-      if (w_cap_release) begin
-        reg_cap_active <= 1'b0;
-        reg_cap_copying <= 1'b0;
-        reg_cap_filled <= 1'b0;
-        reg_cap_fill_count <= '0;
-        reg_cap_record_index <= '0;
-        reg_cap_beat_index <= '0;
-        reg_cap_words_read <= '0;
-      end
-      // Protocol error: ack before the burst is complete, or ack with no request.
-      if (((reg_fsm_cap_current_state == ENUM_ST_DMA_REQ) & ~i_cap_clr & i_dma_cap_ack & ~w_cap_ack_good) |
-          ((reg_fsm_cap_current_state == ENUM_ST_DMA_IDLE) & ~i_cap_clr & w_cap_ack_spurious)) begin
-        reg_cap_error_event <= 1'b1;
-      end
-      if (reg_fsm_cap_current_state == ENUM_ST_DMA_CLEAR) begin
-        reg_cap_expected <= 3'd1;
-        reg_cap_fill_count <= '0;
-        reg_cap_record_index <= '0;
-        reg_cap_beat_index <= '0;
-        reg_cap_words_read <= '0;
-        reg_cap_active <= 1'b0;
-        reg_cap_copying <= 1'b0;
-        reg_cap_filled <= 1'b0;
-      end
+        3'b01?: begin
+          reg_cap_beat_index <= w_cap_beat_last ? 2'd0 : (reg_cap_beat_index + 1'b1);
+          reg_cap_words_read <= reg_cap_words_read + 1'b1;
+        end
+        3'b001: begin
+          reg_cap_beat_index <= '0;
+          reg_cap_words_read <= '0;
+        end
+        default: begin
+          reg_cap_beat_index <= reg_cap_beat_index;
+          reg_cap_words_read <= reg_cap_words_read;
+        end
+      endcase
     end
+  end
+
+  // Reserved capture records need no reset: they are read only after they are written.
+  always_ff @(posedge i_clk_timer) begin : p_ff_cap_reserved
+    if (w_cap_copy)
+      reg_cap_reserved[reg_cap_fill_count[1:0]] <= i_cap_head;
+  end
+
+  // Protocol error: ack before the burst is complete, or ack with no request.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cap_err
+    if (!i_rst_n_timer)
+      reg_cap_error_event <= 1'b0;
+    else
+      reg_cap_error_event <= ~i_cap_clr &
+        (((reg_fsm_cap_current_state == ENUM_ST_DMA_REQ) & i_dma_cap_ack & ~w_cap_ack_good) |
+         ((reg_fsm_cap_current_state == ENUM_ST_DMA_IDLE) & w_cap_ack_spurious));
   end
 
   // Compare/update handshake transitions: req is held until ack; a clear request has priority.
@@ -520,102 +574,119 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // Compare/update records remain staged until all configured records and a valid ack arrive.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_dma
+  // Compare/update burst parser: a start opens a burst, each complete record counts once, and a
+  // commit or a clear closes the burst. A bad record is remembered until the next start.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_parser
     if (!i_rst_n_timer) begin
       reg_cmp_expected <= 3'd1;
       reg_cmp_received <= '0;
       reg_cmp_beat_index <= '0;
       reg_cmp_tag <= '0;
-      reg_cmp_value_low <= '0;
       reg_cmp_active <= 1'b0;
       reg_cmp_invalid <= 1'b0;
+    end else begin
+      if (w_cmp_clear)
+        reg_cmp_expected <= 3'd1;
+      else if (w_cmp_start)
+        reg_cmp_expected <= w_cmp_cfg_records;
+
+      if (w_cmp_clear | w_cmp_commit)
+        reg_cmp_active <= 1'b0;
+      else if (w_cmp_start)
+        reg_cmp_active <= 1'b1;
+
+      if (w_cmp_clear)
+        reg_cmp_tag <= '0;
+      else if (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd0))
+        reg_cmp_tag <= i_stream_wdata;
+
+      casez ({w_cmp_clear, w_cmp_record_end, w_cmp_start})
+        3'b1??: reg_cmp_received <= '0;
+        3'b01?: reg_cmp_received <= reg_cmp_received + 1'b1;
+        3'b001: reg_cmp_received <= '0;
+        default: reg_cmp_received <= reg_cmp_received;
+      endcase
+
+      casez ({w_cmp_clear | w_cmp_record_end, w_cmp_beat_step, w_cmp_start})
+        3'b1??: reg_cmp_beat_index <= '0;
+        3'b01?: reg_cmp_beat_index <= reg_cmp_beat_index + 1'b1;
+        3'b001: reg_cmp_beat_index <= '0;
+        default: reg_cmp_beat_index <= reg_cmp_beat_index;
+      endcase
+
+      casez ({w_cmp_clear, w_cmp_record_bad, w_cmp_start})
+        3'b1??: reg_cmp_invalid <= 1'b0;
+        3'b01?: reg_cmp_invalid <= 1'b1;
+        3'b001: reg_cmp_invalid <= 1'b0;
+        default: reg_cmp_invalid <= reg_cmp_invalid;
+      endcase
+    end
+  end
+
+  // Valid records wait in the staging area until the whole burst commits.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_stage
+    if (!i_rst_n_timer) begin
+      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
+        reg_cmp_stage[reg_loop_index[1:0]] <= '0;
+    end else if (w_cmp_clear) begin
+      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
+        reg_cmp_stage[reg_loop_index[1:0]] <= '0;
+    end else if (w_cmp_record_end & w_cmp_tag_valid) begin
+      reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
+    end
+  end
+
+  // The committed batch is held until the next update event applies it.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_batch
+    if (!i_rst_n_timer) begin
       reg_cmp_batch_valid <= 1'b0;
       reg_cmp_batch_count <= '0;
-      reg_cmp_error_event <= 1'b0;
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1) begin
-        reg_cmp_stage[reg_loop_index[1:0]] <= '0;
-        reg_cmp_batch[reg_loop_index[1:0]] <= '0;
-      end
     end else begin
-      reg_cmp_error_event <= 1'b0;
-      if (i_update_event & reg_cmp_batch_valid) begin
-        reg_cmp_batch_valid <= 1'b0;
-        reg_cmp_batch_count <= '0;
-      end
-      if (w_cmp_start) begin
-        reg_cmp_expected <= w_cmp_cfg_records;
-        reg_cmp_received <= '0;
-        reg_cmp_beat_index <= '0;
-        reg_cmp_invalid <= 1'b0;
-        reg_cmp_active <= 1'b1;
-      end
-      if (w_cmp_stream_handshake) begin
-        case (reg_cmp_beat_index)
-          2'd0: begin
-            reg_cmp_tag <= i_stream_wdata;
-            if (i_stream_wdata[31:5] != '0)
-              reg_cmp_invalid <= 1'b1;
-            reg_cmp_beat_index <= 2'd1;
-          end
-          2'd1: begin
-            reg_cmp_value_low <= i_stream_wdata;
-            if (PARA_COUNTER_WIDTH == 32) begin
-              if (w_cmp_tag_valid) begin
-                reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
-              end else begin
-                reg_cmp_invalid <= 1'b1;
-              end
-              reg_cmp_received <= reg_cmp_received + 1'b1;
-              reg_cmp_beat_index <= '0;
-            end else begin
-              reg_cmp_beat_index <= 2'd2;
-            end
-          end
-          2'd2: begin
-            if (w_cmp_tag_valid) begin
-              reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
-            end else begin
-              reg_cmp_invalid <= 1'b1;
-            end
-            reg_cmp_received <= reg_cmp_received + 1'b1;
-            reg_cmp_beat_index <= '0;
-          end
-          default: begin
-            reg_cmp_invalid <= 1'b1;
-          end
-        endcase
-      end
-      if (w_cmp_commit) begin
-        for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-          if (reg_loop_index < reg_cmp_expected)
-            reg_cmp_batch[reg_loop_index[1:0]] <= reg_cmp_stage[reg_loop_index[1:0]];
-        reg_cmp_batch_count <= reg_cmp_expected;
-        reg_cmp_batch_valid <= 1'b1;
-        reg_cmp_active <= 1'b0;
-      end
-      // Protocol error: ack before the burst is complete, ack with an invalid record, or ack with
-      // no request. An invalid record is only marked when it is written and reported here once.
-      if (((reg_fsm_cmp_current_state == ENUM_ST_DMA_REQ) & ~i_cmp_clr & i_dma_cmp_ack & ~w_cmp_ack_good) |
-          ((reg_fsm_cmp_current_state == ENUM_ST_DMA_IDLE) & ~i_cmp_clr & w_cmp_ack_spurious)) begin
-        reg_cmp_error_event <= 1'b1;
-      end
-      if (reg_fsm_cmp_current_state == ENUM_ST_DMA_CLEAR) begin
-        reg_cmp_expected <= 3'd1;
-        reg_cmp_received <= '0;
-        reg_cmp_beat_index <= '0;
-        reg_cmp_tag <= '0;
-        reg_cmp_value_low <= '0;
-        reg_cmp_active <= 1'b0;
-        reg_cmp_invalid <= 1'b0;
-        reg_cmp_batch_valid <= 1'b0;
-        reg_cmp_batch_count <= '0;
-        for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1) begin
-          reg_cmp_stage[reg_loop_index[1:0]] <= '0;
-          reg_cmp_batch[reg_loop_index[1:0]] <= '0;
+      casez ({w_cmp_clear, w_cmp_commit, i_update_event & reg_cmp_batch_valid})
+        3'b1??: begin
+          reg_cmp_batch_valid <= 1'b0;
+          reg_cmp_batch_count <= '0;
         end
-      end
+        3'b01?: begin
+          reg_cmp_batch_valid <= 1'b1;
+          reg_cmp_batch_count <= reg_cmp_expected;
+        end
+        3'b001: begin
+          reg_cmp_batch_valid <= 1'b0;
+          reg_cmp_batch_count <= '0;
+        end
+        default: begin
+          reg_cmp_batch_valid <= reg_cmp_batch_valid;
+          reg_cmp_batch_count <= reg_cmp_batch_count;
+        end
+      endcase
     end
+  end
+
+  // Batch data is copied from the staging area for the configured number of records.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_batch_data
+    if (!i_rst_n_timer) begin
+      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
+        reg_cmp_batch[reg_loop_index[1:0]] <= '0;
+    end else if (w_cmp_clear) begin
+      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
+        reg_cmp_batch[reg_loop_index[1:0]] <= '0;
+    end else if (w_cmp_commit) begin
+      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
+        if (reg_loop_index < reg_cmp_expected)
+          reg_cmp_batch[reg_loop_index[1:0]] <= reg_cmp_stage[reg_loop_index[1:0]];
+    end
+  end
+
+  // Protocol error: ack before the burst is complete, ack with an invalid record, or ack with
+  // no request. An invalid record is only marked when it is written and reported here once.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_err
+    if (!i_rst_n_timer)
+      reg_cmp_error_event <= 1'b0;
+    else
+      reg_cmp_error_event <= ~i_cmp_clr &
+        (((reg_fsm_cmp_current_state == ENUM_ST_DMA_REQ) & i_dma_cmp_ack & ~w_cmp_ack_good) |
+         ((reg_fsm_cmp_current_state == ENUM_ST_DMA_IDLE) & w_cmp_ack_spurious));
   end
 
   assign o_dma_error_event = reg_cap_error_event | reg_cmp_error_event;

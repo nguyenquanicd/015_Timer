@@ -27,13 +27,10 @@ module m_vlsit_timer_pwm_input #(
 
   // Software status clear
   input  wire                           i_clear_valid,
-  input  wire                           i_clear_overrun,
 
   // Measurement result and event status
   output logic [PARA_COUNTER_WIDTH-1:0] o_period,
   output logic [PARA_COUNTER_WIDTH-1:0] o_pulse_width,
-  output logic                          o_valid,
-  output logic                          o_overrun,
   output logic                          o_measure_event,
   output logic                          o_result_commit,
   output logic                          o_overrun_event
@@ -44,7 +41,6 @@ module m_vlsit_timer_pwm_input #(
   logic reg_have_start;
   logic reg_have_width;
   logic reg_valid;
-  logic reg_overrun;
   logic reg_measure_event;
   logic reg_result_commit;
   logic reg_overrun_event;
@@ -55,13 +51,16 @@ module m_vlsit_timer_pwm_input #(
   logic [PARA_COUNTER_WIDTH-1:0] reg_pulse_width;
   logic w_start_event;
   logic w_end_event;
+  logic w_result_accept;
 
   // Active-low selection changes the physical input polarity before event detection.
   assign w_active = i_signal ^ i_active_low;
   assign w_start_event = i_enable & w_active & ~reg_active_prev;
   assign w_end_event = i_enable & ~w_active & reg_active_prev;
-  assign o_valid = reg_valid;
-  assign o_overrun = reg_overrun;
+  // A complete result is stored only when the previous one was read or is cleared in this clock.
+  assign w_result_accept = w_start_event & reg_have_start & reg_have_width &
+                           (~reg_valid | i_clear_valid);
+  // Results and events come directly from registers.
   assign o_period = reg_period;
   assign o_pulse_width = reg_pulse_width;
   assign o_measure_event = reg_measure_event;
@@ -78,7 +77,6 @@ module m_vlsit_timer_pwm_input #(
       reg_have_start   <= 1'b0;
       reg_have_width   <= 1'b0;
       reg_valid        <= 1'b0;
-      reg_overrun      <= 1'b0;
       reg_elapsed      <= '0;
       reg_last_width   <= '0;
       reg_period        <= '0;
@@ -91,11 +89,9 @@ module m_vlsit_timer_pwm_input #(
       reg_measure_event <= 1'b0;
       reg_result_commit <= 1'b0;
       reg_overrun_event <= 1'b0;
-      reg_overrun <= (reg_overrun & ~i_clear_overrun) |
-                     (w_start_event & reg_have_start & reg_have_width &
-                      reg_valid & ~i_clear_valid);
-
-      if (i_clear_valid)
+      if (w_result_accept)
+        reg_valid <= 1'b1;
+      else if (i_clear_valid)
         reg_valid <= 1'b0;
 
       if (w_start_event)
@@ -110,10 +106,9 @@ module m_vlsit_timer_pwm_input #(
         if (w_start_event) begin
           if (reg_have_start & reg_have_width) begin
             reg_measure_event <= 1'b1;
-            if (~reg_valid | i_clear_valid) begin
+            if (w_result_accept) begin
               reg_period      <= reg_elapsed;
               reg_pulse_width <= reg_last_width;
-              reg_valid     <= 1'b1;
               reg_result_commit <= 1'b1;
             end else begin
               reg_overrun_event <= 1'b1;

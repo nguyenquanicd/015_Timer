@@ -57,11 +57,13 @@ module m_vlsit_timer_apb_stream #(
   logic reg_req_toggle_apb;
   logic reg_apb_pending;
   logic w_apb_access;
+  logic w_apb_launch;
   logic w_async_apb_done;
   logic w_stream_ready_timer;
 
   // The payload is frozen from request launch until the matching response toggle returns.
   assign w_apb_access = i_stream_sel_apb & i_psel_apb & i_penable_apb;
+  assign w_apb_launch = w_apb_access & (PARA_ASYNC == 32'd1) & ~reg_apb_pending;
   assign w_async_apb_done = reg_apb_pending & (w_ack_toggle_apb_sync == reg_req_toggle_apb);
   assign w_timer_req_pending = (w_req_toggle_timer_sync != reg_timer_req_seen);
   assign w_stream_ready_timer = i_ready_timer;
@@ -113,28 +115,27 @@ module m_vlsit_timer_apb_stream #(
       reg_req_toggle_apb <= 1'b0;
       reg_apb_pending <= 1'b0;
     end else begin
-      if (!w_apb_access)
-        reg_apb_pending <= 1'b0;
-      if (w_apb_access & (PARA_ASYNC == 32'd1) & ~reg_apb_pending) begin
+      if (w_apb_launch) begin
         reg_payload_apb <= {i_pwrite_apb, i_paddr_apb, i_pwdata_apb, i_pstrb_apb};
         reg_req_toggle_apb <= ~reg_req_toggle_apb;
         reg_apb_pending <= 1'b1;
+      end else if (!w_apb_access) begin
+        reg_apb_pending <= 1'b0;
       end
     end
   end
 
   // The Timer core performs the stream operation once and returns its response with the ack toggle.
+  // In same-clock mode the request toggle never changes, so no request is pending here.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_timer_stream
     if (!i_rst_n_timer) begin
       reg_timer_req_seen <= 1'b0;
       reg_ack_toggle_timer <= 1'b0;
       reg_response_timer <= '0;
-    end else if (PARA_ASYNC == 32'd1) begin
-      if (w_timer_req_pending & w_stream_ready_timer) begin
-        reg_timer_req_seen <= w_req_toggle_timer_sync;
-        reg_response_timer <= {i_rdata_timer, i_error_timer};
-        reg_ack_toggle_timer <= w_req_toggle_timer_sync;
-      end
+    end else if (w_timer_req_pending & w_stream_ready_timer) begin
+      reg_timer_req_seen <= w_req_toggle_timer_sync;
+      reg_response_timer <= {i_rdata_timer, i_error_timer};
+      reg_ack_toggle_timer <= w_req_toggle_timer_sync;
     end
   end
 
