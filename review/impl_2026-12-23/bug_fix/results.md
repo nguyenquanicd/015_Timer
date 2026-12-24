@@ -82,9 +82,10 @@ Found during the cleanup and also present in the first v0.22 release. In `m_vlsi
 | DMA update into the counter (second round) | A zero flag moves with each DMA record |
 | DMA stream checks (second round) | Capture and compare beats have separate accept conditions; the redundant word counter was removed |
 | Capture FIFO choice after a DMA clear (second round) | Two searches run in parallel and the queue state selects one |
+| Capture FIFO search (third round) | `m_vlsit_timer_rr_search` replaces the chain of eight steps with two parallel fixed-priority searches |
 | Compare value to the output pin (second round) | The wide compare drives only the last selection |
 
-Depth estimate after the first round, 32-bit build (Yosys, generic two-input gates, speed-optimized mapping): the longest path went from 34 to 21 levels, and the register inputs and outputs above 16 levels from 1,999 of 10,811 to 569 of 10,926. In the 64-bit asynchronous build they went from 38 to 23 levels and from 3,725 to 1,087. The guide value is 16 levels for 600 MHz. The second round changes the paths that remained above it; the depth after that round is not measured yet. This is an estimate, not a timing result.
+Depth estimate after the first round, 32-bit build (Yosys, generic two-input gates, speed-optimized mapping): the longest path went from 34 to 21 levels, and the register inputs and outputs above 16 levels from 1,999 of 10,811 to 569 of 10,926. In the 64-bit asynchronous build they went from 38 to 23 levels and from 3,725 to 1,087. The guide value is 16 levels for 600 MHz. After the second round the 32-bit build had 6 above 16 levels, with a longest path of 25 levels in the capture FIFO search. After the third round it has 1 of 10,975: the DMA update to the end-of-period flag of the counter, at 19 levels. The 64-bit build is not measured after the second and third rounds. This is an estimate, not a timing result.
 
 Interface timing and register behavior do not change:
 
@@ -92,6 +93,7 @@ Interface timing and register behavior do not change:
 - Whole IP: 24 random runs next to the previous RTL (32-bit, 64-bit with 8 channels, 32-bit asynchronous), all outputs compared at every clock, no difference. The metastability model was off in these runs.
 - Regression: 171 pass, 0 fail, 9 not applicable in six configurations. Lint warnings are unchanged; the rule check has 0 errors and 137 warnings.
 - Test 14 found a lost capture in a first version of the FIFO choice, and the random runs found a different record order in the second version. Both were corrected before these results. The proofs, the random runs and the regression were run on the final RTL.
+- Third round: the new search gives the same choice as the old one in all 2,048 input combinations. The random runs, the regression, lint and the rule check were repeated with the same results.
 
 ## Open items
 

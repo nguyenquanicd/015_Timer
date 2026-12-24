@@ -2146,10 +2146,6 @@ module m_vlsit_timer #(
   // so the choice step adds no latency. Two searches run in parallel: one for a clock that moves
   // no record, one for a clock that moves the chosen head, where that FIFO needs one more record.
   always_comb begin : p_com_capture_arbiter
-    w_arb_found_hold = 1'b0;
-    w_arb_found_move = 1'b0;
-    w_arb_sel_hold = reg_arb_rr_pointer;
-    w_arb_sel_move = w_arb_after_sel;
     w_arb_ready_hold = '0;
     w_arb_ready_move = '0;
     for (int w_arb_src = 0; w_arb_src < 8; w_arb_src = w_arb_src + 1) begin
@@ -2158,17 +2154,19 @@ module m_vlsit_timer #(
                                     (|w_capture_level[w_arb_src][2:1]) :
                                     (|w_capture_level[w_arb_src]);
     end
-    for (int w_arb_loop = 0; w_arb_loop < 8; w_arb_loop = w_arb_loop + 1) begin
-      if (!w_arb_found_hold && w_arb_ready_hold[(reg_arb_rr_pointer + w_arb_loop[2:0])]) begin
-        w_arb_found_hold = 1'b1;
-        w_arb_sel_hold = (reg_arb_rr_pointer + w_arb_loop[2:0]);
-      end
-      if (!w_arb_found_move && w_arb_ready_move[(w_arb_after_sel + w_arb_loop[2:0])]) begin
-        w_arb_found_move = 1'b1;
-        w_arb_sel_move = (w_arb_after_sel + w_arb_loop[2:0]);
-      end
-    end
   end
+  m_vlsit_timer_rr_search u_arb_search_hold (
+    .i_ready (w_arb_ready_hold),
+    .i_start (reg_arb_rr_pointer),
+    .o_found (w_arb_found_hold),
+    .o_sel   (w_arb_sel_hold)
+  );
+  m_vlsit_timer_rr_search u_arb_search_move (
+    .i_ready (w_arb_ready_move),
+    .i_start (w_arb_after_sel),
+    .o_found (w_arb_found_move),
+    .o_sel   (w_arb_sel_move)
+  );
   // The queue state only selects between the two finished searches.
   assign w_arb_after_sel = reg_arb_sel + 1'b1;
   assign w_arb_found     = w_cap_queue_push ? w_arb_found_move : w_arb_found_hold;
