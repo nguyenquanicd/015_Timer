@@ -56,6 +56,8 @@ module m_vlsit_timer_apb_stream #(
   logic [LPARA_ADDR_W+LPARA_DATA_W+4:0] reg_payload_apb;
   logic reg_req_toggle_apb;
   logic reg_apb_pending;
+  logic reg_sync_req;
+  logic w_apb_setup;
   logic w_apb_access;
   logic w_apb_launch;
   logic w_async_apb_done;
@@ -63,24 +65,24 @@ module m_vlsit_timer_apb_stream #(
 
   // The payload is frozen from request launch until the matching response toggle returns.
   assign w_apb_access = i_stream_sel_apb & i_psel_apb & i_penable_apb;
+  assign w_apb_setup  = i_stream_sel_apb & i_psel_apb & ~i_penable_apb;
   assign w_apb_launch = w_apb_access & (PARA_ASYNC == 32'd1) & ~reg_apb_pending;
   assign w_async_apb_done = reg_apb_pending & (w_ack_toggle_apb_sync == reg_req_toggle_apb);
   assign w_timer_req_pending = (w_req_toggle_timer_sync != reg_timer_req_seen);
   assign w_stream_ready_timer = i_ready_timer;
 
-  // Select stable APB payload during the asynchronous transfer and direct pins in same-clock mode.
-  assign o_write_timer = (PARA_ASYNC == 32'd1) ? reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+4] : i_pwrite_apb;
-  assign o_addr_timer  = (PARA_ASYNC == 32'd1) ?
-                         reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+3:LPARA_DATA_W+4] : i_paddr_apb;
-  assign o_wdata_timer = (PARA_ASYNC == 32'd1) ?
-                         reg_payload_apb[LPARA_DATA_W+3:4] : i_pwdata_apb;
-  assign o_wstrb_timer = (PARA_ASYNC == 32'd1) ? reg_payload_apb[3:0] : i_pstrb_apb;
+  // The payload comes from flops in both modes, so no APB pin reaches the DMA logic directly.
+  assign o_write_timer = reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+4];
+  assign o_addr_timer  = reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+3:LPARA_DATA_W+4];
+  assign o_wdata_timer = reg_payload_apb[LPARA_DATA_W+3:4];
+  assign o_wstrb_timer = reg_payload_apb[3:0];
 
-  // In same-clock mode a stream request is the active APB ACCESS phase. In asynchronous mode the
+  // In same-clock mode the APB SETUP phase loads the payload, so the request is active in the
+  // ACCESS phase without an added wait state. In asynchronous mode the
   // request remains asserted until the timer side accepts and acknowledges the bundled payload.
-  assign o_req_timer = (PARA_ASYNC == 32'd1) ? w_timer_req_pending : w_apb_access;
+  assign o_req_timer = (PARA_ASYNC == 32'd1) ? w_timer_req_pending : reg_sync_req;
   assign o_pready_apb = (PARA_ASYNC == 32'd1) ? w_async_apb_done :
-                        (i_stream_sel_apb ? w_stream_ready_timer : 1'b0);
+                        (reg_sync_req & w_stream_ready_timer);
 
   // The timer side holds {data, error} from its acknowledge toggle until the next request, so the
   // response is stable when the synchronized toggle arrives and belongs to the same beat.
@@ -114,9 +116,18 @@ module m_vlsit_timer_apb_stream #(
       reg_payload_apb <= '0;
       reg_req_toggle_apb <= 1'b0;
       reg_apb_pending <= 1'b0;
+      reg_sync_req <= 1'b0;
     end else begin
-      if (w_apb_launch) begin
+      // Same-clock request: set in the SETUP phase, held until the Timer core accepts it.
+      if ((PARA_ASYNC != 32'd1) & w_apb_setup)
+        reg_sync_req <= 1'b1;
+      else if (w_stream_ready_timer)
+        reg_sync_req <= 1'b0;
+
+      if (w_apb_setup)
         reg_payload_apb <= {i_pwrite_apb, i_paddr_apb, i_pwdata_apb, i_pstrb_apb};
+
+      if (w_apb_launch) begin
         reg_req_toggle_apb <= ~reg_req_toggle_apb;
         reg_apb_pending <= 1'b1;
       end else if (!w_apb_access) begin
