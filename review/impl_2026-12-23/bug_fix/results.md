@@ -73,6 +73,6 @@ Found during the cleanup and also present in the first v0.22 release. In `m_vlsi
 ## Open items
 
 - Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.
-- Clock frequency target: a project decision.
+- Clock frequency target: 600 MHz (user, 2026-12-24); not yet confirmed by synthesis or STA.
 - The waveform figures were not redrawn. In them, timer outputs change one clock earlier than in v0.22, and WF-011 uses older signal names.
 - Independent period per channel: not included.

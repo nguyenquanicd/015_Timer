@@ -3,22 +3,22 @@
 # Date         : 2026-12-24
 # Description  : Constraint template of m_vlsit_timer (specification v0.22).
 #
-# The clock periods and the IO budget are project decisions. Set these variables before you
-# source this file; the script stops when a period is missing.
+# The clock target is 600 MHz. Times are in ns. Set TIMER_ASYNC before you source this file;
+# set the other variables only to change their defaults.
 #   TIMER_ASYNC      1 when PARA_ASYNC=1, otherwise 0
-#   APB_PERIOD       period of i_clk_apb
-#   TIMER_PERIOD     period of i_clk_timer (used only when TIMER_ASYNC is 1)
+#   APB_PERIOD       period of i_clk_apb; default 1.667
+#   TIMER_PERIOD     period of i_clk_timer (used only when TIMER_ASYNC is 1); default 1.667
 #   IO_FRACTION      part of the period used outside the IP; default 0.6
 # This file was not run in a timing tool. Check that every get_cells call finds its registers
 # after synthesis, because a tool can rename or merge them.
 
 if {![info exists TIMER_ASYNC]} { error "Set TIMER_ASYNC to 0 or 1" }
-if {![info exists APB_PERIOD]}  { error "Set APB_PERIOD" }
+if {![info exists APB_PERIOD]}  { set APB_PERIOD 1.667 }
+if {![info exists TIMER_PERIOD]} { set TIMER_PERIOD 1.667 }
 if {![info exists IO_FRACTION]} { set IO_FRACTION 0.6 }
 
 # ---------------------------------------------------------------- clocks
 if {$TIMER_ASYNC} {
-  if {![info exists TIMER_PERIOD]} { error "Set TIMER_PERIOD" }
   create_clock -name CLK_APB   -period $APB_PERIOD   [get_ports i_clk_apb]
   create_clock -name CLK_TIMER -period $TIMER_PERIOD [get_ports i_clk_timer]
   set tmr_clk CLK_TIMER
