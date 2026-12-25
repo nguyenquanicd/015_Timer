@@ -68,7 +68,10 @@ module m_vlsit_timer_dma #(
   output logic                        o_update_batch_valid,
   output logic [2:0]                  o_update_batch_count,
   output logic [4*LPARA_RECORD_W-1:0] o_update_batch_data,
-  output logic [3:0]                  o_update_batch_zero,
+  output logic                        o_update_period_sel,
+  output logic                        o_update_period_zero,
+  output logic                        o_update_prescale_sel,
+  output logic                        o_update_prescale_zero,
   output logic                        o_dma_error_event,
   output logic                        o_cmp_overflow_event,
 
@@ -157,7 +160,14 @@ module m_vlsit_timer_dma #(
   logic w_cmp_value_fits_psc;
   logic w_cmp_value_zero;
   logic [3:0] reg_cmp_stage_zero;
-  logic [3:0] reg_cmp_batch_zero;
+  logic reg_upd_period_sel;
+  logic reg_upd_period_zero;
+  logic reg_upd_prescale_sel;
+  logic reg_upd_prescale_zero;
+  logic w_upd_period_sel;
+  logic w_upd_period_zero;
+  logic w_upd_prescale_sel;
+  logic w_upd_prescale_zero;
   logic w_cmp_clr_busy;
   logic [LPARA_RECORD_W-1:0] w_cmp_record_input;
   logic reg_cap_error_event;
@@ -228,7 +238,10 @@ module m_vlsit_timer_dma #(
   assign o_cmp_clr_status = w_cmp_clr_busy;
   assign o_update_batch_valid = reg_cmp_batch_valid;
   assign o_update_batch_count = reg_cmp_batch_count;
-  assign o_update_batch_zero = reg_cmp_batch_zero;
+  assign o_update_period_sel = reg_cmp_batch_valid & reg_upd_period_sel;
+  assign o_update_period_zero = reg_upd_period_zero;
+  assign o_update_prescale_sel = reg_cmp_batch_valid & reg_upd_prescale_sel;
+  assign o_update_prescale_zero = reg_upd_prescale_zero;
   assign o_update_batch_data = {reg_cmp_batch[3], reg_cmp_batch[2],
                                 reg_cmp_batch[1], reg_cmp_batch[0]};
 
@@ -671,17 +684,45 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // One flag per record marks a zero value. The flags move with the records and need no clear,
-  // because they are used only with a valid batch.
+  // The staged records are stable before the commit, so the PERIOD and prescaler targets are
+  // decoded there and not at the update event. The last record of a target wins.
+  always_comb begin : p_com_upd_decode
+    w_upd_period_sel    = 1'b0;
+    w_upd_period_zero   = 1'b1;
+    w_upd_prescale_sel  = 1'b0;
+    w_upd_prescale_zero = 1'b1;
+    for (int w_upd_loop = 0; w_upd_loop < 4; w_upd_loop = w_upd_loop + 1) begin
+      if (w_upd_loop < reg_cmp_expected) begin
+        if (reg_cmp_stage[w_upd_loop[1:0]][PARA_COUNTER_WIDTH+3 +: 2] == 2'b01) begin
+          w_upd_period_sel  = 1'b1;
+          w_upd_period_zero = reg_cmp_stage_zero[w_upd_loop[1:0]];
+        end
+        if (reg_cmp_stage[w_upd_loop[1:0]][PARA_COUNTER_WIDTH+3 +: 2] == 2'b10) begin
+          w_upd_prescale_sel  = 1'b1;
+          w_upd_prescale_zero = reg_cmp_stage_zero[w_upd_loop[1:0]];
+        end
+      end
+    end
+  end
+
+  // One flag per staged record marks a zero value. The flags need no clear, because they are used
+  // only with a valid batch.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_zero
     if (!i_rst_n_timer) begin
       reg_cmp_stage_zero <= '1;
-      reg_cmp_batch_zero <= '1;
+      reg_upd_period_sel <= 1'b0;
+      reg_upd_period_zero <= 1'b1;
+      reg_upd_prescale_sel <= 1'b0;
+      reg_upd_prescale_zero <= 1'b1;
     end else begin
       if (w_cmp_record_end)
         reg_cmp_stage_zero[reg_cmp_received[1:0]] <= w_cmp_value_zero;
-      if (w_cmp_commit)
-        reg_cmp_batch_zero <= reg_cmp_stage_zero;
+      if (w_cmp_commit) begin
+        reg_upd_period_sel <= w_upd_period_sel;
+        reg_upd_period_zero <= w_upd_period_zero;
+        reg_upd_prescale_sel <= w_upd_prescale_sel;
+        reg_upd_prescale_zero <= w_upd_prescale_zero;
+      end
     end
   end
 
