@@ -5,60 +5,77 @@
   "signal": [
     {
       "name": "i_clk_timer",
-      "wave": "p...................."
+      "wave": "p.............................."
     },
     {
-      "name": "software_rearm_mode",
-      "wave": "1...................."
+      "name": "sw_arm_en",
+      "wave": "1.............................."
     },
     {
       "name": "delay_setting",
-      "wave": "=",
+      "wave": "=..............................",
       "data": [
         "2 ticks"
       ]
     },
     {
       "name": "pulse_width_setting",
-      "wave": "=",
+      "wave": "=..............................",
       "data": [
         "3 ticks"
       ]
     },
     {
-      "name": "software_rearm_command",
-      "wave": "01.0......1.0........"
+      "name": "arm_cmd",
+      "wave": "0..1...0.........1............."
     },
     {
       "name": "armed",
-      "wave": "0.10.......10........"
+      "wave": "0...1....0........1....0......."
     },
     {
-      "name": "i_trigger",
-      "wave": "0..1010.....10.10...."
+      "name": "i_capture_ch0 (trigger)",
+      "wave": "0....1010..........1010........"
+    },
+    {
+      "name": "qualified_trigger",
+      "wave": "0.......1010..........1010....."
     },
     {
       "name": "accepted_trigger",
-      "wave": "0..10.......10......."
+      "wave": "0.......10............10......."
     },
     {
       "name": "busy_trigger_ignored",
-      "wave": "0....10........10...."
+      "wave": "0.........10............10....."
     },
     {
       "name": "busy",
-      "wave": "0..1....0...1....0..."
+      "wave": "0........1....0........1....0.."
     },
     {
-      "name": "o_one_pulse",
-      "wave": "0....1..0.....1..0..."
+      "name": "one_pulse_state",
+      "wave": "=........=.=..=........=.=..=..",
+      "data": [
+        "IDLE",
+        "DELAY",
+        "PULSE",
+        "IDLE",
+        "DELAY",
+        "PULSE",
+        "IDLE"
+      ]
     },
     {
-      "name": "pulse_complete",
-      "wave": "0.......10.......10.."
+      "name": "internal_waveform",
+      "wave": "0..........1..0..........1..0.."
+    },
+    {
+      "name": "o_timer_ch0",
+      "wave": "0...........1..0..........1..0."
     }
   ],
   "foot": {
-    "text": "Software-controlled re-arm example. A command arms the channel; accepted triggers consume armed state, wait 2 timer ticks, and generate a 3-tick pulse. Triggers while busy are ignored. After completion, software must re-arm before another trigger is accepted."
+    "text": "The arm command needs a rising edge. A trigger while busy is ignored. The pin follows the internal waveform by one clock."
   }
 }
