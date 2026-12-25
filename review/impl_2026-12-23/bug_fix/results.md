@@ -101,5 +101,5 @@ Interface timing and register behavior do not change:
 
 - Not run: CDC, RDC, formal, synthesis, timing analysis, coverage. The SDC template was read by a Tcl interpreter with stub commands only.
 - Clock frequency target: 600 MHz (user, 2026-12-24); not yet confirmed by synthesis or STA.
-- The waveform figures were not redrawn. In them, timer outputs change one clock earlier than in v0.22, and WF-011 uses older signal names.
+- WF-001 to WF-013 were redrawn from RTL simulation and approved by the user on 2026-12-25.
 - Independent period per channel: not included.

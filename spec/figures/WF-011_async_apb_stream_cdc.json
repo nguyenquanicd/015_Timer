@@ -1,25 +1,25 @@
 {
   "head": {
-    "text": "WF-011 Async APB stream CDC (clock ratio and wait duration illustrative only)"
+    "text": "WF-011 Async APB stream CDC (clock ratio 1:2, illustrative only)"
   },
   "signal": [
     [
       "APB domain",
       {
         "name": "i_clk_apb",
-        "wave": "p..................."
+        "wave": "p..............."
       },
       {
         "name": "i_psel_apb",
-        "wave": "01.......01.......0."
+        "wave": "01.....01.....0."
       },
       {
         "name": "i_penable_apb",
-        "wave": "0.1......0.1......0."
+        "wave": "0.1....0.1....0."
       },
       {
         "name": "i_paddr_apb",
-        "wave": "x=........=.........",
+        "wave": "x=.....x=.....x.",
         "data": [
           "0x0200 capture",
           "0x0204 compare/update"
@@ -27,97 +27,101 @@
       },
       {
         "name": "i_pwrite_apb",
-        "wave": "x0.......x1.......x."
+        "wave": "x0.....x1.....x."
       },
       {
         "name": "i_pwdata_apb",
-        "wave": "x..........=........",
+        "wave": "x.......=.....x.",
         "data": [
-          "compare/update tag beat"
+          "0x00000001"
         ]
       },
       {
-        "name": "reg_stream_payload_apb",
-        "wave": "x.=........=........",
+        "name": "reg_payload_apb",
+        "wave": "x.=......=......",
         "data": [
-          "capture metadata read tuple",
-          "compare/update tag write tuple"
+          "read 0x0200 tuple",
+          "write 0x0204 tuple"
         ]
       },
       {
-        "name": "reg_stream_req_toggle_apb",
-        "wave": "0.1........0........"
+        "name": "reg_req_toggle_apb",
+        "wave": "0..1......0....."
       },
       {
-        "name": "w_stream_ack_toggle_apb_sync",
-        "wave": "0.......1........0.."
+        "name": "w_ack_toggle_apb_sync",
+        "wave": "0.....1......0.."
       },
       {
         "name": "o_pready_apb",
-        "wave": "0.......10.......10."
+        "wave": "x0....1x0....1x."
       },
       {
         "name": "o_prdata_apb",
-        "wave": "x.......=........=..",
+        "wave": "x.....=x........",
         "data": [
-          "CAP_META_CH5",
-          "0x00000000"
+          "0x8"
         ]
       },
       {
         "name": "o_pslverr_apb",
-        "wave": "0..................."
+        "wave": "x.....0x.....0x."
       }
     ],
     [
       "Timer-core domain",
       {
         "name": "i_clk_timer",
-        "wave": "p...................",
+        "wave": "p...............................",
         "period": 0.5
       },
       {
-        "name": "w_stream_req_toggle_timer_sync",
-        "wave": "0...1........0......"
+        "name": "w_req_toggle_timer_sync",
+        "wave": "0.......1.............0.........",
+        "period": 0.5
       },
       {
-        "name": "w_stream_operation_timer",
-        "wave": "x....=........=.....",
+        "name": "o_req_timer",
+        "wave": "0.......10............10........",
+        "period": 0.5
+      },
+      {
+        "name": "reg_ack_toggle_timer",
+        "wave": "0........1.............0........",
+        "period": 0.5
+      },
+      {
+        "name": "reg_response_timer {data,err}",
+        "wave": "=........=.............=........",
         "data": [
-          "one capture stream read beat",
-          "one compare/update stream write beat"
-        ]
+          "0x0",
+          "0x10",
+          "0x0"
+        ],
+        "period": 0.5
       },
       {
-        "name": "reg_stream_rsp_timer",
-        "wave": "x......=........=...",
+        "name": "capture beat index",
+        "wave": "=........=......................",
         "data": [
-          "read data, PSLVERR=0",
-          "write response, PSLVERR=0"
-        ]
+          "0",
+          "1"
+        ],
+        "period": 0.5
       },
       {
-        "name": "reg_stream_ack_toggle_timer",
-        "wave": "0.....1........0...."
-      },
-      {
-        "name": "reg_cap_dma_record_state_timer",
-        "wave": "x....=..............",
+        "name": "compare beat index",
+        "wave": "=......................=........",
         "data": [
-          "reserved; not popped before DMA burst ack"
-        ]
-      },
-      {
-        "name": "reg_cmp_dma_record_state_timer",
-        "wave": "x.............=.....",
-        "data": [
-          "staged; not committed before DMA burst ack"
-        ]
+          "0",
+          "1"
+        ],
+        "period": 0.5
       }
     ]
   ],
   "foot": {
-    "text": "One APB stream beat is one bundled-data CDC transaction. The request and response buses remain stable until their matching toggles return. Queue effects execute only in the timer domain. DMA burst acknowledgement, not an APB beat, releases capture records or commits compare/update batches. The illustrated clock ratio, phase and wait duration are not timing requirements."
+    "text": "One APB beat is one request/acknowledge toggle. The payload is loaded in SETUP. Clock ratio and latency are illustrative."
   },
   "config": {
     "hscale": 2

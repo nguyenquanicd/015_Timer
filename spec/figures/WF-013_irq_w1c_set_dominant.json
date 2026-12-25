@@ -5,34 +5,30 @@
   "signal": [
     {
       "name": "i_clk_timer",
-      "wave": "p......."
+      "wave": "p....................."
     },
     {
       "name": "i_rst_n_timer",
-      "wave": "01111110"
+      "wave": "1....................0"
     },
     {
       "name": "hardware_event",
-      "wave": "00010010"
+      "wave": "0..10..10........10..."
     },
     {
       "name": "software_W1C_clear",
-      "wave": "00010100"
+      "wave": "0......10...10........"
     },
     {
-      "name": "raw_pending_before_edge",
-      "wave": "00001101"
-    },
-    {
-      "name": "raw_pending_after_edge",
-      "wave": "00011010"
+      "name": "raw cap0",
+      "wave": "0...1........0....1..0"
     },
     {
       "name": "o_irq_timer",
-      "wave": "00011010"
+      "wave": "0...1........0....1..0"
     }
   ],
   "foot": {
-    "text": "At cycle 3 a new event coincides with W1C; (q & ~clear) | event keeps pending set. At cycle 5 a clear without a new event clears it. Reset assertion at cycle 7 clears pending regardless of the event path."
+    "text": "Clock 7: a new event and W1C in the same clock keep the bit set. Clock 11: W1C alone clears it. Reset clears it."
   }
 }

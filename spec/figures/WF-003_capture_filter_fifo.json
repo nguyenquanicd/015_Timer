@@ -9,16 +9,18 @@
     },
     {
       "name": "i_capture_ch0",
-      "wave": "0.10...1......0........."
+      "wave": "010..1......0..........."
     },
     {
       "name": "sync_level",
-      "wave": "0...10...1......0......."
+      "wave": "0..10..1......0........."
     },
     {
       "name": "stable_sample_count",
-      "wave": "=........====...====....",
+      "wave": "=...==..====...====.....",
       "data": [
+        "0",
+        "1",
         "0",
         "1",
         "2",
@@ -31,41 +33,69 @@
       ]
     },
     {
+      "name": "filtered_level",
+      "wave": "0..........1......0....."
+    },
+    {
       "name": "qualified_edge",
       "wave": "0..........10.....10...."
     },
     {
-      "name": "counter_value",
-      "wave": "=..........=......=.....",
+      "name": "counter_value (hex)",
+      "wave": "========================",
       "data": [
-        "0x10",
-        "0x17",
-        "0x1E"
-      ]
-    },
-    {
-      "name": "fifo_occupancy",
-      "wave": "=..........=......=.....",
-      "data": [
-        "3",
-        "4",
-        "4"
+        "0F",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "1A",
+        "1B",
+        "1C",
+        "1D",
+        "1E",
+        "1F",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26"
       ]
     },
     {
       "name": "timestamp_candidate",
-      "wave": "x..........=......=.....",
+      "wave": "x..........=x.....=x....",
       "data": [
-        "0x17",
-        "0x1E"
+        "0x1A",
+        "0x21"
       ]
     },
     {
-      "name": "overrun",
+      "name": "fifo_occupancy",
+      "wave": "=...........=...........",
+      "data": [
+        "3",
+        "4"
+      ]
+    },
+    {
+      "name": "overrun_event",
       "wave": "0.................10...."
+    },
+    {
+      "name": "raw ovf0 (sticky)",
+      "wave": "0..................1...."
     }
   ],
   "foot": {
-    "text": "Divider /1 and N=3 shown. A one-sample glitch is rejected; two qualified edges arrive with three entries initially, so the second is dropped at full and overrun sets."
+    "text": "Divider /1, N=3. The one-clock glitch is rejected. The second edge finds the FIFO full, is dropped, and sets ovf0."
   }
 }
