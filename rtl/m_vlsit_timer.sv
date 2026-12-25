@@ -1241,7 +1241,6 @@ module m_vlsit_timer #(
   logic [15:0] reg_psc_pending_value;
   logic reg_psc_pending;
   logic reg_psc_pending_zero;
-  logic [3:0] w_dma_update_batch_zero;
   logic w_dma_period_zero;
   logic w_dma_prescale_zero;
   logic [15:0] w_prescale_shadow;
@@ -2297,7 +2296,10 @@ module m_vlsit_timer #(
     .o_update_batch_valid (w_dma_update_batch_valid),
     .o_update_batch_count (w_dma_update_batch_count),
     .o_update_batch_data  (w_dma_update_batch_data),
-    .o_update_batch_zero  (w_dma_update_batch_zero),
+    .o_update_period_sel    (w_dma_period_sel),
+    .o_update_period_zero   (w_dma_period_zero),
+    .o_update_prescale_sel  (w_dma_prescale_sel),
+    .o_update_prescale_zero (w_dma_prescale_zero),
     .o_dma_error_event    (w_dma_error_event),
     .o_cmp_overflow_event (w_dma_cmp_overflow_event),
     .o_cap_queue_level    (w_dma_cap_level),
@@ -2320,11 +2322,7 @@ module m_vlsit_timer #(
     w_dma_compare_value_flat = '0;
     w_dma_width_value_flat = '0;
     w_dma_period_value = '0;
-    w_dma_period_zero = 1'b1;
-    w_dma_prescale_zero = 1'b1;
-    w_dma_period_sel = 1'b0;
     w_dma_prescale_value = '0;
-    w_dma_prescale_sel = 1'b0;
     w_dma_tag = '0;
     w_dma_value = '0;
     for (int w_dma_loop = 0; w_dma_loop < 4; w_dma_loop = w_dma_loop + 1) begin
@@ -2338,14 +2336,10 @@ module m_vlsit_timer #(
             w_dma_compare_value_flat[w_dma_tag[2:0]*PARA_COUNTER_WIDTH +: PARA_COUNTER_WIDTH] = w_dma_value;
           end
           2'b01: begin
-            w_dma_period_sel = 1'b1;
             w_dma_period_value = w_dma_value;
-            w_dma_period_zero = w_dma_update_batch_zero[w_dma_loop];
           end
           2'b10: begin
-            w_dma_prescale_sel = 1'b1;
             w_dma_prescale_value = w_dma_value[15:0];
-            w_dma_prescale_zero = w_dma_update_batch_zero[w_dma_loop];
           end
           2'b11: begin
             w_dma_width_sel[w_dma_tag[2:0]] = 1'b1;
