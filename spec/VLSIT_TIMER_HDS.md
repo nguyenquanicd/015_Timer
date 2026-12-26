@@ -3,11 +3,11 @@ document_type: asic_ip_design_specification
 document_id: "TIMER-IP-SPEC"
 title: "Configurable Multi-Channel Timer with Input Capture, Output Compare, PWM, and DMA Design Specification"
 ip_name: "m_vlsit_timer"
-version: "0.22"
+version: "0.23"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
-csr_spec: "m_timer_CSR_async_v0.20.xlsx"
+csr_spec: "m_timer_CSR_async_v0.21.xlsx"
 ---
 
 # Configurable Multi-Channel Timer Design Specification
@@ -38,6 +38,9 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.20 | 2026-11-05 | Replaced the eight fixed capture-input and output pins by the buses `i_capture_ch` (width `PARA_CAPTURE_COUNT`) and `o_timer_ch` (width `PARA_OUTPUT_COUNT`), two independent parameters of 1 to 8 (default 4). The channel units, CSR banks and IRQ causes are unchanged; the number of units is `LPARA_CHANNEL_COUNT`, the larger of the two parameters. Added DEC-041. Raising the limit to 16 is not done (needs CSR, tag, IRQ and selector changes). |
 | 0.21 | 2026-11-05 | Recorded the APB-CSR-Generator v3.3 refresh in `rtl/`, including the generated synchronizer adapter and verified workbook manifest. Removed pseudo-placeholder angle brackets from module naming descriptions so the specification checker passes. The earlier `rtl/` set is retained. The 93-register map and Timer behavior are unchanged. |
 | 0.22 | 2026-12-24 | Fixed the defects PB-01 to PB-18 of the 2026-12-23 implementation review. Added start and load behavior, `upd_hold`, `load`, `dbg_en`, `cap_en`, `cmp_en`, CPU capture registers, `tmr_version`, `tmr_param`, and the input `i_dbg_halt` (CSR workbook v0.20, 99 registers). Timer outputs come from flops. Defined `cqovf`, `mqovf` and `dperr` exactly. Corrected module, field and signal names. A timing value written in the same clock as an update stays pending instead of being lost. Shortened the longest logic paths for the 600 MHz target without a change of behavior. Redrew WF-001 to WF-013 from RTL simulation. Added an SDC template, TEST-022, REQ-IF-006 and DEC-042 to DEC-044. |
+| 0.23 | 2026-12-26 | Added the safety features as a specification only; **the RTL still implements v0.22**. New: parameter `PARA_ASIL_TARGET` (0 none, 1 ASIL B set, 2 ASIL D set), alarm, bus code and observation ports (6.2), bus codes (6.5), registers 0x0190 to 0x01AC (CSR workbook v0.21, 107 registers), errors, tests, implementation rules and section 18. The register code holds the register address (REC-12). Added REQ-SAFE-001 to REQ-SAFE-013, TEST-023 to TEST-032 and DEC-046 to DEC-052. With `PARA_ASIL_TARGET` 0 the behavior of v0.22 is unchanged. |
+
+> **State of the RTL.** Everything marked `PARA_ASIL_TARGET` 1 or 2 in this document is a requirement for the next RTL release. The RTL in `rtl/` has neither the parameter nor the new ports and registers, and `tmr_version` reports 0.22.0.
 
 ## Document map
 
@@ -72,7 +75,7 @@ Eight-channel maximum timer for an ASIC MCU. Static parameters `PARA_CAPTURE_COU
 
 Included: shared 32/64-bit counter, one to eight elaborated channels, up/down count direction, period reload/update event, capture/compare/PWM, PWM-input measurement on available fixed channel pairs, capture timeout, one-pulse operation, synchronized timing-register update, configurable output state, APB4 with a 32-bit data path and 16-bit local byte address, one aggregated IRQ, two tagged DMA groups.
 
-Excluded: watchdog (separate IP), external event counter, encoder/quadrature, complementary PWM, dead-time, break input, retriggerable one-pulse, and safety certification. PWM-input uses fixed channel pairs 0/1, 2/3, 4/5, and 6/7 when the selected channel count makes each pair available. A channel cannot select capture mode and drive its output simultaneously; one-pulse mode may use a selected implemented capture input as its trigger. Timeout threshold zero disables timeout detection; a nonzero timeout produces one event until the next qualified edge.
+Excluded: watchdog (separate IP), external event counter, encoder/quadrature, complementary PWM, dead-time, break input, retriggerable one-pulse, and safety certification. The optional safety mechanisms (section 18) support an ASIL target of the SoC; they are not a certification. PWM-input uses fixed channel pairs 0/1, 2/3, 4/5, and 6/7 when the selected channel count makes each pair available. A channel cannot select capture mode and drive its output simultaneously; one-pulse mode may use a selected implemented capture input as its trigger. Timeout threshold zero disables timeout detection; a nonzero timeout produces one event until the next qualified edge.
 
 ### 1.2 Deployment assumptions
 
@@ -99,6 +102,7 @@ Excluded: watchdog (separate IP), external event counter, encoder/quadrature, co
 | FEAT-009 | Paired-channel PWM-input period and selectable active-level pulse-width measurement with stable unread results | Required | REQ-CAP-006..008, REQ-CAP-011..012 |
 | FEAT-010 | Per-channel input no-edge timeout, including zero-disable and single-expiration behavior | Required | REQ-CAP-009..010 |
 | FEAT-011 | Non-retriggerable one-pulse output with selectable automatic/software re-arm | Required | REQ-OPM-001..005 |
+| FEAT-012 | Optional safety mechanisms for an ASIL B or ASIL D target, selected by `PARA_ASIL_TARGET`; not in the RTL yet | Optional | REQ-SAFE-001..013 |
 
 ### 1.4 Real-world applications and benefits
 
@@ -117,6 +121,7 @@ The examples below describe common MCU timer use-cases. Values quoted from vendo
 | FEAT-009 | Embedded controller measuring PWM feedback from an actuator driver or a digital sensor module. | Measure period and selected active-level pulse width from one input, keep the two results from the same measurement coherent, and allow software to consume them before replacing them. | Up to 4 fixed channel pairs (0/1 through 6/7) can select among up to 8 filtered inputs; each pair stores two counter-width results. A vendor capture example measures a 100 µs period and 50 µs active pulse (REF-008, §3.6). | Measuring edges separately in software can pair values from different cycles; resetting a shared counter can disturb unrelated timer channels; overwriting unread results can produce inconsistent feedback. | REQ-CAP-006..008, REQ-CAP-011..012 | Paired capture logic derives period and pulse width from qualified edges without resetting the shared counter. It supports active-high or active-low pulse measurement and updates both result registers together; result-valid and overrun state preserve unread results and make dropped measurements visible. |
 | FEAT-010 | Ventilation fan controller monitoring a tachometer or sensor that is expected to produce periodic pulses. | Detect that no qualified edge arrived within the chosen monitoring interval, whether monitoring starts at channel enable or after the first valid edge. | Example reference signal period: 100 µs at 10 kHz (REF-008, §3.6). For that signal, a 3-period no-edge threshold would be 300 µs; this is an illustrative calculated setting, not a fixed timer default. | A disconnected or stalled sensor can leave software using an old measurement as if it were current; repeated timeout events can also flood interrupt handling. | REQ-CAP-009..010 | Per-channel timeout reports a missing-edge condition without stopping the shared counter or overwriting capture data. The selectable start point supports both startup supervision and loss-of-signal detection; one event per interval avoids repeated reports until a new edge arrives. Firmware must decide the system response. |
 | FEAT-011 | MCU-based sensor-acquisition board issuing a delayed trigger or a bounded strobe to an external ADC or measurement device. | On one qualified input trigger, generate one output transition after a programmed delay, hold it for a programmed width, then return to idle without a software-timed clear. | A 1 MHz timer tick gives 1 µs timing steps; REF-007, §3.1, pp. 35–36, describes one-pulse delay and width as programmable timer counts. This design reuses the shared prescaler tick and has independent one-pulse state per channel. | Software wait loops add scheduling jitter; a missed clear can leave a strobe asserted; a trigger received while busy is deliberately ignored and must be accounted for by the application. | REQ-OPM-001..005 | The channel's trigger, delay, width, completion, and re-arm state are handled in hardware. Automatic re-arm supports repeated trigger sequences; software re-arm lets firmware explicitly permit the next pulse. Busy and armed status show whether a new trigger can be accepted. |
+| FEAT-012 | Fan or pump controller in a vehicle, where a wrong drive level shall not stay unnoticed. | Find a hardware fault inside the timer, bring the outputs to a level that is safe for the load, and tell the SoC. | Assumed fault tolerant time of 10 ms (`safety/`); pins at the safe level within 10 clock cycles, about 17 ns at 600 MHz (calculated). | One upset of a register or of the counter changes the waveform until software writes again. | REQ-SAFE-001..013 | Copies, codes and time limits detect the fault, and the safe level does not need software. The mechanisms cost area and one APB wait state, so they are optional. |
 
 ## 2. Normative references and precedence
 
@@ -128,7 +133,7 @@ The examples below describe common MCU timer use-cases. Values quoted from vendo
 | REF-002 | Arm CoreLink DMA-330 TRM, DDI 0424D r1p2 | Informational only since v0.19: the req/ack pairs of this IP are not the DMA-330 peripheral request interface; an SoC adapter may map them to it (section 6.3). Local excerpts: [handshake and flush behavior](../reference/md_doc/arm_dma330_req_handshake_excerpt.md) and [signal definitions](../reference/md_doc/arm_dma330_signals_excerpt.md); redistribution forbidden. |
 | REF-003 | VLSIT RTL Design Rules v2 | Naming, coding, reset, hierarchy, CDC |
 | REF-004 | IEEE 1800-2017 SystemVerilog | Synthesizable subset |
-| REF-005 | Timer CSR workbook `m_timer_CSR_async_v0.20.xlsx` | Sole source for CSRs; `ASYNC_CSR` is canonical and `CSR` is the matching synchronous generator view |
+| REF-005 | Timer CSR workbook `m_timer_CSR_async_v0.21.xlsx` | Sole source for CSRs; `ASYNC_CSR` is canonical and `CSR` is the matching synchronous generator view |
 | REF-006 | ST, NXP, and Microchip timer manuals | Silicon-proven feature patterns only |
 | REF-007 | [ST AN4776 Rev. 4, How to use general-purpose timer peripheral on STM32 MCUs](https://www.st.com/resource/en/application_note/dm00236305-generalpurpose-timer-cookbook-for-stm32-microcontrollers-stmicroelectronics.pdf) | Input-filter timing example (§1.4.1); preload/shadow update (§1.4.2); input-capture DMA frequency meter (pp. 28–30); one-pulse timing (§3.1, pp. 35–36); timer examples (pp. 70–71). Behavioral/application reference only. |
 | REF-008 | [NXP AN14617 Rev. 1, Features and Operation Modes of FlexTimer Module on MCX E24x](https://www.nxp.com/docs/en/application-note/AN14617.pdf) | 10 kHz PWM example at 48 MHz (§3.2); 100 µs period and pulse-width capture examples (§§3.5–3.6). Behavioral/application reference only. |
@@ -212,12 +217,27 @@ Naming rule: default vlsit-rtl-generator naming v2, VLSIT_RTL_Design_Rule.md v2,
 | REQ-INT-003 | Interrupt raw status shall be set-dominant: if a hardware event and software W1C clear target the same cause on one timer clock edge, the new event shall remain pending. | User decision, DEC-036 | Interrupt raw status | W1C/event collision test |
 | REQ-RESET-001 | Each active-low APB and timer reset shall assert asynchronously and deassert synchronously within its own clock domain. Reset shall clear local APB-stream CDC request/acknowledge state; the SoC shall quiesce DMA and avoid a pending APB stream access before asserting either reset. | User decision | All | Reset and RDC checks |
 | REQ-RESET-002 | Reset shall disable the timer and channels, select up-counting, set each capture filter to divider /1 and one confirming sample, empty queues, clear interrupt raw/enable state, and drive timer outputs low. | User decision | Reset | Reset-value inspection and simulation |
+| REQ-SAFE-001 | `PARA_ASIL_TARGET` shall select the mechanisms of section 18.2: 0 none, 1 the ASIL B set, 2 the ASIL D set. With value 0 no output shall differ from version 0.22 in any cycle, except the value of `tmr_version`; the added outputs shall be constant 0. | HSR-15, DEC-046 | All | Regression and equivalence check |
+| REQ-SAFE-002 | The timing core and the raw interrupt flags shall run in lockstep (SM-01); with value 2 also the control logic (SM-04). A lockstep region shall have one clock, no synchronizer inside, and only inputs and outputs of that clock. The copy shall get its inputs and its reset release 2 cycles late and shall be compared with the main outputs delayed by 2 cycles. The functional outputs shall not be delayed. | HSR-01, HSR-02, HSR-03 | CFG-ASIL-B, CFG-ASIL-D | Fault injection; structural and CDC review |
+| REQ-SAFE-003 | Every writable configuration register shall have a CRC-8 code that is made from the checked write data and the register address, and that is checked in every clock behind the register outputs (SM-02). The check of a register shall use the fixed address of that register. | HSR-04, REC-12 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
+| REQ-SAFE-004 | Each capture and compare/update record shall carry a CRC-8 over its tag, its value and a sequence count that both sides keep and that is not sent (SM-03). A wrong capture record shall be read with PSLVERR; a batch with a wrong record shall not change any timing value. | HSR-05 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
+| REQ-SAFE-005 | An APB access that is longer than `tmr_wdt_apb` shall end with PSLVERR. A DMA handshake that is longer than `tmr_wdt_dma` shall raise an alarm. Each DMA group shall have its own counter (SM-05). | HSR-06 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation and fault injection |
+| REQ-SAFE-006 | APB address, write data and read data shall carry the codes of section 6.5 (SM-06). An access with a wrong code shall end with PSLVERR and change nothing. The read code shall not be made from `o_prdata_apb`, and its selection shall be separate from the read data selection. | HSR-07 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
+| REQ-SAFE-007 | With value 2 each capture input shall have a second synchronizer. A difference of the two levels for more than 2 cycles shall raise an alarm; a shorter difference shall not (SM-07). | HSR-08 | CFG-ASIL-D | Fault injection and random edge test |
+| REQ-SAFE-008 | Each alarm shall set its sticky bit in `tmr_alm` and drive `o_safety_alarm_p`/`o_safety_alarm_n` with opposite levels (SM-08). It shall not use `o_irq_timer`. A new error shall win over a clear in the same clock. | HSR-09 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation |
+| REQ-SAFE-009 | While any bit of `tmr_alm` is 1, each timer pin shall have the level of `tmr_safe_lvl`, with priority over force control. The pin shall reach it within 10 cycles after the error reaches a checker. | HSR-09, HSR-10 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation and fault injection |
+| REQ-SAFE-010 | Software shall be able to inject one error into each checker of the build. An injection shall need a key, act once, be refused while the timer runs or the DMA is active, and never change a functional value. | HSR-11 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation |
+| REQ-SAFE-011 | The IP shall bring out `i_clk_timer` divided by 64, taken at the end of the clock trunk, and both synchronized resets. | HSR-12, HSR-13, HSR-16 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation and layout review |
+| REQ-SAFE-012 | The IP shall raise no alarm in fault-free operation, for any legal register access, capture edge or DMA transfer. | DEC-046 | CFG-ASIL-B, CFG-ASIL-D | Full regression with alarm check |
+| REQ-SAFE-013 | `PARA_ASIL_TARGET` 1 or 2 with `PARA_ASYNC` 1, and every value above 2, shall stop the elaboration. | DEC-047 | All | Elaboration test |
 
 ## 4. Features and configurations
 
 | Config | Enabled | Excluded | Interfaces | Verification |
 |---|---|---|---|---|
 | CFG-BASE | `PARA_CAPTURE_COUNT=1..8` and `PARA_OUTPUT_COUNT=1..8` (default 4); `PARA_COUNTER_WIDTH=32 or 64` (default 32); shared up/down counter; capture/compare/edge-aligned PWM; eligible paired PWM-input measurement; per-channel timeout; independent one-pulse; synchronized timing-value commit; filter; four-entry capture FIFOs per implemented channel; configurable output polarity/idle/force; APB4; two DMA groups; one IRQ | WDT, external event counter, encoder, complementary PWM, dead-time, break, retrigger while active | APB4 32-bit; eight maximum input pins and eight maximum output pins (only indices below `LPARA_CHANNEL_COUNT` are active); two DMA groups | All requirements |
+| CFG-ASIL-B | CFG-BASE with `PARA_ASYNC=0` and `PARA_ASIL_TARGET=1`: SM-01, SM-02, SM-03, SM-05, SM-06, SM-08 | SM-04 and SM-07 | As CFG-BASE, with bus codes, alarm and observation outputs | TEST-023 to TEST-032 |
+| CFG-ASIL-D | CFG-BASE with `PARA_ASYNC=0` and `PARA_ASIL_TARGET=2`: SM-01 to SM-08 | None | As CFG-ASIL-B | TEST-023 to TEST-032 |
 
 Channel count and counter width are selected statically at elaboration; capture FIFO depth remains four. Runtime channel-count or counter-width changes and mode changes while a channel is enabled are prohibited. The maximum eight input/output port positions and full eight-channel CSR map remain fixed for interface compatibility. Channels above the selected count are inactive as defined by REQ-PARAM-001. Clock crossing structures vary by static `PARA_ASYNC`; its default is 0 and requires the APB and timer clocks to be the same physical net.
 
@@ -251,6 +271,7 @@ The source search did not identify an open RTL timer core that meets the require
 | DMA capture queue | Channel/event metadata and timestamp data port | Timer core | Shared queue; four records, each 32-bit metadata plus `PARA_COUNTER_WIDTH` data bits |
 | DMA compare/update queue | Channel/target metadata and value data port | Timer core | Shared queue; four records |
 | IRQ aggregator | Combine enabled pending events | Timer core | Pending/mask state |
+| Safety section | Copies and compares the logic, checks codes, limits times, collects the alarms and sets the safe pin levels (section 18.2). Built only with `PARA_ASIL_TARGET` 1 or 2 | Timer core | Copies, codes, watchdog counters, alarm state |
 
 APB and timer core have separate clocks. Timer, DMA handshake/data logic, and event queues use timer-core clock. Static parameters select channel count, counter width, and synchronous/asynchronous APB/core operation. Async mode requires explicit CDC for CSR control/status and coherent counter snapshots.
 
@@ -298,6 +319,8 @@ APB and timer core have separate clocks. Timer, DMA handshake/data logic, and ev
 | IF-DMA-CAP | DMA req/ack peripheral source | One req/ack pair; DMA reads data over the APB stream port | Timer core | Required |
 | IF-DMA-CMP | DMA req/ack peripheral destination | One req/ack pair; DMA writes data over the APB stream port | Timer core | Required |
 | IF-IRQ | SoC interrupt source | Output | Timer core | One aggregated IRQ |
+| IF-SAFE | Safety alarm and observation outputs (section 18.3) | Output | Timer core | `PARA_ASIL_TARGET` 1 or 2 |
+| IF-CODE | Codes of the APB address, write data and read data (section 6.5) | Bidirectional | APB clock | `PARA_ASIL_TARGET` 1 or 2 |
 
 ### 6.2 Complete port list
 
@@ -327,6 +350,14 @@ Names follow VLSIT RTL naming v2. APB behavior is defined in Section 6.3; reset-
 | o_dma_cmp_req | Output | 1 | Compare/update burst request | Timer core | level: handshake req | Low | Raised when the configured number of queue slots is free; held until i_dma_cmp_ack is high; dropped on valid ack, error, or clear | CFG-BASE |
 | i_dma_cmp_ack | Input | 1 | Compare/update burst-complete acknowledge from the DMA | Timer core | level: handshake ack | Low | Raised by the DMA after its APB stream burst; held until o_dma_cmp_req is low; synchronous to i_clk_timer | CFG-BASE |
 | o_irq_timer | Output | 1 | Aggregated timer interrupt | Timer core | level: interrupt | Low | Asserted while any enabled sticky cause is pending | CFG-BASE |
+| i_apb_a_code | Input | 8 | Code of the APB address and control (section 6.5) | APB | data: code | Not applicable: any value without PSEL | From SETUP to the end of the transfer, like `i_paddr_apb`; unused with `PARA_ASIL_TARGET` 0, tie to 0 | CFG-ASIL-B, CFG-ASIL-D |
+| i_apb_w_code | Input | 8 | Code of the APB write data and strobes (section 6.5) | APB | data: code | Not applicable: any value without a write | Like `i_apb_a_code`; ignored for a read | CFG-ASIL-B, CFG-ASIL-D |
+| o_apb_r_code | Output | 8 | Code of `o_prdata_apb` and `o_pslverr_apb` (section 6.5) | APB | data: code | Zero with `PARA_ASIL_TARGET` 0 | Valid when PREADY ends a transfer, for writes too | CFG-ASIL-B, CFG-ASIL-D |
+| o_safety_alarm_p | Output | 1 | Safety alarm, positive rail: 1 is alarm | Timer core | level: alarm | Low; constant 0 with `PARA_ASIL_TARGET` 0 | Active while any bit of `tmr_alm` is 1; flop output | CFG-ASIL-B, CFG-ASIL-D |
+| o_safety_alarm_n | Output | 1 | Safety alarm, negative rail: 0 is alarm. Equal rails are a fault of the output | Timer core | level: alarm | High; constant 0 with `PARA_ASIL_TARGET` 0 | Opposite of `o_safety_alarm_p`, from its own flop | CFG-ASIL-B, CFG-ASIL-D |
+| o_clk_timer_mon | Output | 1 | `i_clk_timer` divided by 64, from the end of the clock trunk, for the clock monitor of the SoC | Timer core | level: clock observation | Low; constant 0 with `PARA_ASIL_TARGET` 0 | A flop output, not for use as a clock | CFG-ASIL-B, CFG-ASIL-D |
+| o_rst_n_apb_mon | Output | 1 | Synchronized internal APB reset, for the reset monitor of the SoC | APB | level: reset observation | Low in reset; constant 0 with `PARA_ASIL_TARGET` 0 | Not for use as a functional reset | CFG-ASIL-B, CFG-ASIL-D |
+| o_rst_n_timer_mon | Output | 1 | Synchronized internal timer reset, for the reset monitor of the SoC | Timer core | level: reset observation | Low in reset; constant 0 with `PARA_ASIL_TARGET` 0 | Not for use as a functional reset | CFG-ASIL-B, CFG-ASIL-D |
 
 DMA data records are accessed through memory-mapped APB4 stream ports, not carried on the req/ack wires. The DMA master reaches them through the SoC interconnect and APB bridge. The req/ack wires only signal demand and burst completion. Capture reads use offset 0x0200; compare/update writes use offset 0x0204. A record is metadata, value-low, and (in 64-bit mode) value-high. Data remains reserved/staged until the valid ack.
 
@@ -375,6 +406,22 @@ The top-level APB dispatcher shall route local offsets 0x0200 and 0x0204 exclusi
 | DMA protocol error: `dperr` | An ack arrives before the burst is complete, with an invalid record, or with no request; one event per burst, at the ack | Sticky; software writes one to the raw field | Per cause via `tmr_irq_en1` | Clear |
 | `o_irq_timer` | Any enabled bit in `tmr_irq_sts0` or `tmr_irq_sts1` is one | Deasserts when no enabled raw causes remain pending | One aggregate output | Low |
 
+### 6.5 Bus codes of the safety builds
+
+With `PARA_ASIL_TARGET` 1 or 2 the APB manager and the DMA controller send and check an 8-bit code (SM-06). The format is the one of `033_OSPI_Controller`, so one bus manager serves both IPs. The code is a CRC with polynomial `0x07`, start value `0x00`, most significant bit first, and all bits inverted at the end. The covered bits are listed from the most significant bit.
+
+| Code | Covered bits, first bit on the left | Checked by |
+|---|---|---|
+| `i_apb_a_code` | PPROT, PWRITE, PADDR | IP |
+| `i_apb_w_code` | PSTRB, PWDATA | IP, for a write |
+| `o_apb_r_code` | PSLVERR, PRDATA | Bus manager, at the end of each transfer |
+
+- An access with a wrong code ends with PSLVERR and sets `tmr_alm.bus_edc`. It writes no register, moves no record and gives no read event.
+- The IP first stores address, control, write data and codes in flops and checks them there. The CSR or the stream port sees the access one clock later, so **every APB transfer of a safety build has one more wait state** than with `PARA_ASIL_TARGET` 0.
+- The read code is made at the source of the word: from the stored code of a configuration register (SM-02), and from the word itself, before the read data selection, for a status word or a record word.
+- **The bus manager shall check the read code.** The IP cannot find wrong read data that has already left on `o_prdata_apb` (section 18.3).
+- PSEL, PENABLE and PREADY have no code. The watchdog of SM-05 covers PREADY.
+
 ## 7. Clock, reset, and power
 
 ### 7.1 Clock domains
@@ -384,7 +431,7 @@ The top-level APB dispatcher shall route local offsets 0x0200 and 0x0204 exclusi
 | CLK-APB | i_clk_apb | Rising | Target 600 MHz when `PARA_ASYNC=0` (same net as CLK-TIMER). When `PARA_ASYNC=1` the SoC sets it; the SDC default is 600 MHz. APB behavior is specified in transfers, not absolute time | Same physical net as timer core when PARA_ASYNC=0; otherwise unrelated |
 | CLK-TIMER | i_clk_timer | Rising | Target 600 MHz (1.667 ns); timer behavior is specified in timer-clock cycles | Timer, CSR register domain, DMA, queues, IRQ |
 
-The Timer top exposes static `PARA_ASYNC`, default 0, and passes that value to the generated CSR's `PARA_ASYNCHRONOUS` parameter. When `PARA_ASYNC=0`, APB, CSR-register, and timer-core logic use the same physical clock net and the direct synchronous CSR implementation is selected. When `PARA_ASYNC=1`, APB and timer-core/register clocks may be unrelated and the asynchronous CSR handshake/CDC implementation is selected. Both branches use the same register definitions from `m_timer_CSR_async_v0.20.xlsx`; the `ASYNC_CSR` sheet is canonical and `CSR` is its synchronous generator companion. DMA handshake/data logic remains in the timer-core clock domain.
+The Timer top exposes static `PARA_ASYNC`, default 0, and passes that value to the generated CSR's `PARA_ASYNCHRONOUS` parameter. When `PARA_ASYNC=0`, APB, CSR-register, and timer-core logic use the same physical clock net and the direct synchronous CSR implementation is selected. When `PARA_ASYNC=1`, APB and timer-core/register clocks may be unrelated and the asynchronous CSR handshake/CDC implementation is selected. Both branches use the same register definitions from `m_timer_CSR_async_v0.21.xlsx`; the `ASYNC_CSR` sheet is canonical and `CSR` is its synchronous generator companion. DMA handshake/data logic remains in the timer-core clock domain.
 
 ### 7.2 CDC and RDC
 
@@ -392,6 +439,7 @@ The Timer top exposes static `PARA_ASYNC`, default 0, and passes that value to t
 |---|---|---|
 | Capture pins to timer core | Two-flop synchronizer per pin, then filter | CDC and async input constraints |
 | `i_dbg_halt` to timer core | Two-stage synchronizer | CDC and async input constraints |
+| Second capture synchronizers (`PARA_ASIL_TARGET=2`) | One more two-flop synchronizer per pin, outside each lockstep region; the two outputs are compared with a tolerance of 2 cycles | CDC review; both synchronizers must stay in the netlist |
 | APB to timer core | No CDC when synchronous; explicit control/status bridge when async | CDC/RDC |
 | APB DMA data stream to timer-core queues | Direct path on the shared clock when synchronous; one bundled-data request/acknowledge toggle per APB beat when asynchronous; payload is stable until acknowledgement | CDC/RDC and APB wait-state checks |
 | DMA | In timer-core clock domain | Protocol assertions |
@@ -414,6 +462,7 @@ No retention or isolation is specified. SoC owns clock gating. Do not stop timer
 | PARA_COUNTER_WIDTH | 32 | 32 or 64 | Width of the shared counter and all counter-derived timing values; counter read is split across 32-bit APB words with a coherent snapshot. Prescaler width is fixed at 16 bits. |
 | PARA_CAPTURE_FIFO_DEPTH | 4 | Fixed 4 in this baseline | Capture tolerance per implemented channel; optional future parameterization is listed in Section 8.1 |
 | PARA_ASYNC | 0 | 0 synchronous, 1 asynchronous | Static parameter of `m_vlsit_timer`; 0 requires APB and timer-core clocks on the same physical net and passes `PARA_ASYNCHRONOUS=0` to `m_vlsit_csr_timer`; 1 permits unrelated clocks and passes `PARA_ASYNCHRONOUS=1` |
+| PARA_ASIL_TARGET | 0 | 0 none, 1 ASIL B set, 2 ASIL D set | Set of safety mechanisms (section 18.2). Values 1 and 2 need `PARA_ASYNC=0`. The safety scores hold only for 4 capture inputs, 4 outputs and a 32-bit counter; another configuration can be built but needs its own safety analysis. Not in the RTL yet |
 
 The VLSIT three-comment parameter format and explicit-width declarations apply. `LPARA_CHANNEL_COUNT` and `PARA_COUNTER_WIDTH` are elaboration-time parameters and cannot change at runtime. The channel-count parameter defaults to four; the counter width defaults to 32 bits. `PARA_ASYNC` defaults to 0 and requires the APB and timer-core clocks to be the same physical net.
 
@@ -421,6 +470,7 @@ The VLSIT three-comment parameter format and explicit-width declarations apply. 
 |---|---|---|
 | CFG-BASE-SYNC | PARA_ASYNC=0; PARA_CAPTURE_COUNT=1..8; PARA_OUTPUT_COUNT=1..8; PARA_COUNTER_WIDTH=32 or 64 | APB and timer-core clocks are the same physical net; only the selected lowest-index channels are implemented |
 | CFG-BASE-ASYNC | PARA_ASYNC=1; PARA_CAPTURE_COUNT=1..8; PARA_OUTPUT_COUNT=1..8; PARA_COUNTER_WIDTH=32 or 64 | APB and timer-core clocks are treated as unrelated; CSR CDC enabled; only the selected lowest-index channels are implemented |
+| CFG-ASIL-B, CFG-ASIL-D | PARA_ASIL_TARGET=1 or 2; PARA_ASYNC=0 | Safety builds of section 18.2 |
 
 ### 8.1 Additional parameters proposed for product flexibility
 
@@ -537,13 +587,13 @@ FIFO payload need not reset if valid/occupancy state resets. FIFO wrappers use t
 
 ### 11.1 CSR specification source
 
-`m_timer_CSR_async_v0.20.xlsx` is the CSR source. `ASYNC_CSR` is canonical; `CSR` mirrors the same 99-register map for the synchronous generator branch. The CSR map ends at 0x018C. APB DMA streams are separately decoded at 0x0200 (capture read) and 0x0204 (compare/update write). Each record is one metadata beat plus one value beat at counter width 32, or two value beats at width 64.
+`m_timer_CSR_async_v0.21.xlsx` is the CSR source. `ASYNC_CSR` is canonical; `CSR` mirrors the same 107-register map for the synchronous generator branch. The CSR map ends at 0x01AC. APB DMA streams are separately decoded at 0x0200 (capture read) and 0x0204 (compare/update write). Each record is one metadata beat plus one value beat at counter width 32, or two value beats at width 64.
 
 | Item | Specification |
 |---|---|
-| CSR workbook | `m_timer_CSR_async_v0.20.xlsx` (`ASYNC_CSR` canonical; `CSR` synchronous companion) |
-| Sheet and revision | `ASYNC_CSR` canonical and `CSR` sync companion; 99 CSRs through 0x018C, eight channel banks, four PWM pairs, 32/64-bit timing words, 16-bit prescaler; stream ports at 0x0200/0x0204 |
-| CSR generator/version | APB-CSR-Generator v3.7, commit `a5ec92e`; generated RTL is in `rtl/csr/RTL/`. The module uses static `PARA_ASYNCHRONOUS` selection and exports read/write event/address sidebands. |
+| CSR workbook | `m_timer_CSR_async_v0.21.xlsx` (`ASYNC_CSR` canonical; `CSR` synchronous companion) |
+| Sheet and revision | `ASYNC_CSR` canonical and `CSR` sync companion; 107 CSRs through 0x01AC, the last eight for the safety builds, eight channel banks, four PWM pairs, 32/64-bit timing words, 16-bit prescaler; stream ports at 0x0200/0x0204 |
+| CSR generator/version | APB-CSR-Generator v3.7, commit `a5ec92e`; generated RTL is in `rtl/csr/RTL/`. **That RTL still comes from `m_timer_CSR_async_v0.20.xlsx`**; it is generated again together with the safety RTL. The module uses static `PARA_ASYNCHRONOUS` selection and exports read/write event/address sidebands. |
 | CSR module name | `m_vlsit_csr_timer` |
 | Generated files | `rtl/csr/RTL/m_vlsit_csr_timer.sv`; one module supports both clock profiles through `PARA_ASYNCHRONOUS` |
 | Generator options | `--project "Timer IP" --author "Nguyen Quan (user)"` |
@@ -558,7 +608,7 @@ The workbook defines software controls/status for period, prescaler, direction, 
 
 ### 11.2 Software sequences
 
-The flow below is the default 32-bit, channel 0 PWM use case. It uses fields present in `m_timer_CSR_async_v0.20.xlsx`. The CSR map contains all eight channel banks and the high-word registers needed by the 64-bit configuration; at `PARA_COUNTER_WIDTH=32`, high-word registers are reserved/read as zero and writes are ignored.
+The flow below is the default 32-bit, channel 0 PWM use case. It uses fields present in `m_timer_CSR_async_v0.21.xlsx`. The CSR map contains all eight channel banks and the high-word registers needed by the 64-bit configuration; at `PARA_COUNTER_WIDTH=32`, high-word registers are reserved/read as zero and writes are ignored.
 
 ```mermaid
 flowchart TD
@@ -588,7 +638,7 @@ flowchart TD
 | S07 | Service an enabled channel 0 compare interrupt | O | Aggregated interrupt output `o_irq_timer`, followed by APB4 CSR read/write | Read `tmr_irq_sts0.cmp0`; clear with `tmr_irq_raw0.cmp0 = 0x1` (W1C) | Identifies and clears the compare cause, then returns to monitoring the PWM output. |
 | S08 | Stop the waveform when the application is finished | O | APB4 CSR write through the ASYNC_CSR register interface | `tmr_ctrl.timer_en = 0x0` | Stops the timebase; channel 0 returns to its configured idle output level. |
 
-For input capture, DMA, PWM-input, timeout, and one-pulse operation, follow the ordering below using the register names and offsets in `m_timer_CSR_async_v0.20.xlsx`:
+For input capture, DMA, PWM-input, timeout, and one-pulse operation, follow the ordering below using the register names and offsets in `m_timer_CSR_async_v0.21.xlsx`:
 
 - **Input capture:** while stopped, select capture mode, edge, filter, and any nonzero timeout threshold; then enable the timer. Service or drain queued timestamps through the finalized APB data port or a configured capture DMA channel. Handle overrun and clear the corresponding sticky cause.
 - **PWM-input:** configure an available channel pair and selected input/polarity, then enable measurement. Wait for a complete result, read both period and active-width values before acknowledging valid, and handle overrun before starting another software read cycle.
@@ -600,6 +650,16 @@ For input capture, DMA, PWM-input, timeout, and one-pulse operation, follow the 
 
 The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update write). Capture records remain reserved until a valid ack; compare/update records commit only after a valid ack. Empty, full, malformed, or out-of-order stream accesses return PSLVERR; a refused write to a full queue also sets `mqovf`. Software shall not interleave CPU access with DMA capture-stream ownership.
 
+**Start-up of a safety build.** The sequences above work unchanged. Software adds these steps after each reset and before it starts the timer:
+
+1. Read `tmr_safe_cap` and compare it with the expected build. It reads 0 when the build has no mechanisms.
+2. Write `tmr_safe_lvl`, `tmr_wdt_apb` and `tmr_wdt_dma`. Each limit shall be 5 ms at most at the real clock frequency and longer than the longest legal access or DMA service time. **The reset value is 5 ms only at 600 MHz; a slower clock needs a smaller value.**
+3. Tell the SoC fault manager that a test starts. Then test each checker and each `idx` as in section 18.4. The timer pins go to their safe level during this test.
+4. Check that `tmr_alm` reads 0 and that the alarm outputs are 0/1.
+5. Configure the timer, read each configuration register back, then set `timer_en`.
+
+After an alarm in operation: read `tmr_alm`, stop the timer, and set `cap_clr` or `cmp_clr` when a record or DMA alarm is active. Then write one to the alarm bits. The pins leave the safe level when all bits are 0, so software shall make the configuration good first. An alarm that comes back is a permanent fault; the IP then stays in its safe state.
+
 ### 11.3 CSR connection to the design
 
 | Workbook fields and generated CSR signals | Direction at CSR boundary | Design connection | Clock |
@@ -608,6 +668,10 @@ The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update wr
 | `tmr_ctrl.upd_hold`, `tmr_ctrl.load`, `tmr_ctrl.dbg_en` | `o_tmr_ctrl_upd_hold`, `o_tmr_ctrl_load` (cleared by hardware), `o_tmr_ctrl_dbg_en` | Hold the shadow commit, load the count and pending values, enable the debug halt | Register clock; timer core in async profile |
 | `tmr_dma_cfg.cap_en`, `tmr_dma_cfg.cmp_en` | `o_tmr_dma_cfg_cap_en`, `o_tmr_dma_cfg_cmp_en` | Enable the capture and compare/update DMA requests | Register clock; timer core in async profile |
 | `tmr_version`, `tmr_param` | Constant inputs to CSR | Report the IP version (0.22.0) and the elaboration parameters | Constant |
+| `tmr_safe_cap` | Constant inputs to CSR | Report `PARA_ASIL_TARGET` and the mechanisms: `0x00B70001` for the ASIL B set, `0x00FF0002` for the ASIL D set | Constant |
+| `tmr_alm` | Alarm inputs and software W1C outputs | Sticky alarm bits of `u_fault`; any bit activates the alarm outputs and the safe pin levels | Timer core |
+| `tmr_safe_lvl`, `tmr_wdt_apb`, `tmr_wdt_dma` | `o_tmr_safe_lvl_level`, `o_tmr_wdt_apb_limit`, `o_tmr_wdt_dma_limit` | Safe pin levels and watchdog limits; protected by SM-02 like every configuration register | Timer core |
+| `tmr_err_key`, `tmr_err_inj`, `tmr_err_inj_sts` | Generated field outputs, cleared by hardware; status inputs | Key, request and state of the error injection (section 18.4) | Timer core |
 | `tmr_cap_tag`, `tmr_cap_dat`, `tmr_cap_dat_h`, `tmr_cap_pop` | Queue-head inputs to CSR; `o_tmr_cap_pop_pop` (cleared by hardware) | CPU access to the shared capture queue while `cap_en=0` | Register clock; timer core in async profile |
 | `tmr_period` low/high words, `tmr_prescale.psc[15:0]` | Generated period-word outputs and `o_tmr_prescale_psc[15:0]` | Drive the shared counter-width PERIOD and fixed 16-bit prescaler; PERIOD writes stage both halves before shadow commit | Register clock; timer core in async profile |
 | `tmr_dma_cfg.cap_rec_cnt`, `tmr_dma_cfg.cmp_rec_cnt` | `o_tmr_dma_cfg_cap_rec_cnt`, `o_tmr_dma_cfg_cmp_rec_cnt` | Set capture and compare/update DMA record thresholds (encoding is value + 1) | Register clock; timer core in async profile |
@@ -629,6 +693,8 @@ The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update wr
 | Top-level APB dispatcher | `m_vlsit_timer_apb_stream` and generated `m_vlsit_csr_timer` | Route only offsets 0x0200 and 0x0204 to the stream block; route all other local offsets to generated CSR. The SoC shall make the stream offsets DMA-only. Mux selected PREADY/PRDATA/PSLVERR back to APB. | APB/timer domains; direct in sync mode, one bundled-data request/ack toggle per stream beat in async mode |
 | `0x0200` capture stream and `0x0204` compare/update stream | Custom APB stream logic outside generated CSR | Stream metadata/value-low/optional-value-high beats; reserve capture records and stage compare commands until a valid ack; PSLVERR without side effect for empty/full/malformed/misordered access. CPU accesses are prohibited by SoC routing/authorization. | APB/timer domains; direct in sync mode, one bundled-data req/ack toggle per beat in async mode |
 
+The addresses 0x0190 to 0x01AC exist only with `PARA_ASIL_TARGET` 1 or 2. With value 0 they stay unmapped: a read returns 0 and a write is ignored. `tmr_alm` sets no interrupt cause.
+
 ### 11.4 APB access behavior
 
 | Case | Behavior |
@@ -641,6 +707,8 @@ The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update wr
 | Partial write | PSLVERR and no side effect (`i_slverr_en=1`) |
 | Unaligned local address | PSLVERR and no side effect (`i_slverr_en=1`) |
 | Aligned unmapped local address | Read returns 0; write ignored; no error |
+| Access with a wrong bus code, `PARA_ASIL_TARGET` 1 or 2 | PSLVERR, alarm `bus_edc`, no side effect |
+| Wait states with `PARA_ASIL_TARGET` 1 or 2 | One more than with value 0 for every transfer (section 6.5) |
 | PPROT | Ignored (`i_protect_en=0`) |
 | Reserved bits | Workbook/generator-defined |
 | Reset | Active-low reset is synchronized per domain with asynchronous assertion and synchronous local release. Reset clears local queue/request state and counter snapshot-valid. SoC must quiesce DMA before asserting reset; an in-flight burst may abort and queued data may be lost |
@@ -658,6 +726,13 @@ The APB stream ports are `0x0200` (capture read) and `0x0204` (compare/update wr
 | New timing value completes in the update clock | A PERIOD, compare, timeout or one-pulse-width write completes in the clock that activates an older pending value | The older value becomes active and the new value stays pending until the next activation | None needed |
 | Interrupt event and W1C clear on same cycle | A hardware event and software clear target the same raw cause | Set-dominant: the new event remains pending after the clear | Service the cause and clear it again after the event is handled |
 | Reset coincident with an event or write | A local active-low reset is asserted | Reset dominates and clears the local sticky state; the SoC must quiesce DMA and APB stream accesses before reset | Release reset synchronously and reinitialize |
+| Safety: lockstep difference (SM-01, SM-04) | Comparator, every clock | Alarm; pins at the safe level. An access that is open when `dcls_ctrl` is latched ends with PSLVERR | Section 11.2; reset the IP when the alarm comes back |
+| Safety: wrong register code (SM-02) | Code check, every clock | Alarm `cfg_edc`; pins at the safe level | Stop the timer, write all configuration registers again, clear |
+| Safety: wrong capture record (SM-03) | Check when the record is read | PSLVERR on each word of the record; alarm `rec_cap`; pins at the safe level | Set `cap_clr`, which also restarts the sequence count on both sides, then clear |
+| Safety: wrong compare/update record (SM-03) | Check before the batch is applied | The whole batch is refused; alarm `rec_cmp`; pins at the safe level | Set `cmp_clr`, clear, send the batch again |
+| Safety: watchdog (SM-05) | Limit reached | APB: PSLVERR and alarm `wdt_apb`; a late answer of the ended access is dropped. DMA: alarm `wdt_dma` once for each handshake; req keeps its level | APB: clear and repeat. DMA: stop the DMA, set the clear bit of the group, clear |
+| Safety: wrong bus code (SM-06) | Check of the stored request | PSLVERR, no side effect; alarm `bus_edc`; pins at the safe level | Clear and repeat the access |
+| Safety: capture synchronizers differ (SM-07) | Levels differ for more than 2 cycles | Alarm `capture`; pins at the safe level | Clear; a permanent fault sets the alarm again |
 
 For a sticky interrupt bit `q`, software W1C clear `c`, and event `e`, the next state is `(q & ~c) | e`; hardware event therefore dominates a same-cycle clear. Reset is asynchronous and clears the bit regardless of `e` or `c`. DMA metadata/value records remain atomic and reset behavior follows REQ-RESET-001.
 
@@ -672,6 +747,8 @@ The clock target is 600 MHz (DEC-045). Minimum pulse width, DMA service latency,
 | Capture service tolerance | Four queued events per channel | Backpressure stress |
 | DMA throughput | TBD after bus clocks, service latency, and target event rate are provided | DMA simulation |
 | Area and power | TBD | Synthesis and power analysis |
+
+With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and the area grows by the estimate given in `safety/`. The compare and code logic shall not add levels to a functional path, except the safe level selection in front of the pins; the 600 MHz target needs a new timing estimate for these builds.
 
 No PPA sign-off claim is made. Clock gating shall not suppress required capture sampling or strand an outstanding DMA request.
 
@@ -714,6 +791,21 @@ The structural decomposition and module/port plan were approved by the designer 
 | Yosys equivalence of the restructured RTL with the first v0.22 release, three configurations | Proven before the fix of the write at an update boundary, which changes the function on purpose |
 | CDC, RDC, formal property check, synthesis, STA, coverage | Not run |
 
+**Planned modules of the safety builds.** They do not exist in the RTL yet; names and split are a proposal for the RTL step (DEC-052).
+
+| Module | Instance | Responsibility | Target |
+|---|---|---|---|
+| `m_vlsit_timer_bus_edc` | `u_bus_edc` | Request flops, code check, read code (SM-06) | 1, 2 |
+| `m_vlsit_timer_csr_edc` | `u_csr_edc` | Code store with its own write selection, and the check of each register (SM-02) | 1, 2 |
+| `m_vlsit_timer_rec_crc` | `u_rec_crc_gen`, `u_rec_crc_chk` | Record codes and sequence counts (SM-03) | 1, 2 |
+| `m_vlsit_timer_dcls_core` | `u_dcls_core` | Copy of the timing core, input delay, comparator (SM-01) | 1, 2 |
+| `m_vlsit_timer_dcls_ctrl` | `u_dcls_ctrl` | Copy of the control logic, input delay, comparator (SM-04) | 2 |
+| `m_vlsit_timer_wdt` | `u_wdt` | One APB and two DMA watchdog counters (SM-05) | 1, 2 |
+| `m_vlsit_timer_cap_dup` | `u_capture_sync_dup` | Second synchronizers and tolerant compare (SM-07) | 2 |
+| `m_vlsit_timer_fault` | `u_fault` | Alarm state, dual-rail and observation outputs (SM-08) | 1, 2 |
+| `m_vlsit_timer_err_inj` | `u_err_inj` | Key, one-shot control and status of the injection (SM-08) | 1, 2 |
+| `m_vlsit_timer_safe_out` | `u_safe_out` | Safe pin levels (SM-08) | 1, 2 |
+
 ### 14.3 Synthesis assumptions
 
 | Item | Value |
@@ -755,6 +847,18 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | TEST-020 | INT-003 | Coincide a new hardware event and W1C clear for the same cause; confirm raw pending remains set, then confirm a clear without an event clears it and reset clears the cause | Directed interrupt simulation |
 | TEST-021 | TIME-002, CNT-005, OPM-002, CAP-009 | Change complete timing values while running; verify PERIOD/compare/prescaler commit on update, timeout threshold applies at the next interval start, and one-pulse width is sampled on the next accepted trigger without changing an active sequence | Directed simulation |
 | TEST-022 | CNT-005, DMA-005/007, IF-006, OPM-005 | Start, load, hold, debug halt, DMA enables, CPU capture access, armed status, version and parameter registers | Directed simulation |
+| TEST-023 | SAFE-001, SAFE-013 | With value 0 run the full regression beside the v0.22 RTL and compare all outputs; read 0x0190 to 0x01AC as 0. Read `tmr_safe_cap` for 1 and 2. Elaborate the illegal values | Regression, equivalence, elaboration |
+| TEST-024 | SAFE-012 | Full regression of the ASIL B and ASIL D builds, with legal codes on every access; no alarm bit is ever set | Regression |
+| TEST-025 | SAFE-002, SAFE-009 | Flip flops of the main logic and of the copy; each difference at a compared output raises the alarm, and the pins are at the safe level within 10 cycles | Fault injection |
+| TEST-026 | SAFE-003 | Flip each register and code bit. Force each write selection of the CSR: a word in a wrong register raises `cfg_edc`; count wrong and lost writes separately. Hardware clears of `load`, `cap_clr` and `cmp_clr` raise no alarm. Reserved bits written as 1 raise no alarm | Fault injection and directed simulation |
+| TEST-027 | SAFE-004 | Flip storage, pointer and tag bits; drop, repeat and swap records; no wrong record without PSLVERR or a refused batch; recovery by `cap_clr` and `cmp_clr` | Fault injection |
+| TEST-028 | SAFE-005 | Hold back PREADY of the inner target and the DMA ack of each group, also of both groups together; check the limit, the reset value and the value 0 | Directed simulation |
+| TEST-029 | SAFE-006 | Wrong code on address, write data and strobes: PSLVERR and no side effect, also at 0x0200 and 0x0204. An independent model checks the read code of every register | Directed simulation, fault injection |
+| TEST-030 | SAFE-007 | Stuck synchronizer raises the alarm; random edges with one cycle of difference raise none | Fault injection, random simulation |
+| TEST-031 | SAFE-008, SAFE-011 | Set and clear in the same clock; both rails; priority over force control; safe level 0 and 1 for each pin; observation outputs | Directed simulation |
+| TEST-032 | SAFE-010 | Inject into each checker and each `idx`; each refusal condition; no functional output changes except the safe pin levels and the PSLVERR of the test access | Directed simulation |
+
+TEST-023 to TEST-032 are planned and have not been run; the safety RTL does not exist yet.
 
 `verification/env/tb_timer_top.sv` implements directed tests at the top level; `run_timer_top.py` runs them in six configurations. They cover the defects PB-01 to PB-18 of `review/impl_2026-12-23` (PB-09 is checked on the netlist) and TEST-022. They do not replace the full plan above, and the assertions and coverage below are not implemented.
 
@@ -773,6 +877,7 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | COV-001 | Edge x filter divider x N x overflow | All approved bins |
 | COV-002 | Direction x compare action x update boundary | All approved bins |
 | COV-003 | DMA group x configured record count (1–4) x backpressure x queue boundary | All approved bins |
+| COV-004 | Each alarm bit x injection and real error x timer running or stopped | All approved bins |
 
 ### 15.4 Formal, CDC, and RDC
 
@@ -788,7 +893,7 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | Scan | Follow SoC scan methodology |
 | Test clocks/resets | SoC-owned |
 | Safe state | Timer outputs enter approved idle value |
-| MBIST/LBIST | Baseline uses inferred small FIFOs; if a macro is selected, define MBIST/LBIST support |
+| MBIST/LBIST | Baseline uses inferred small FIFOs; if a macro is selected, define MBIST/LBIST support. With `PARA_ASIL_TARGET` 1 or 2 the SoC runs a start-up LBIST through the scan controls (section 18.3) |
 | Clock gating | Use SoC-approved cell/method and test enable |
 | Synchronizer scan | Apply SoC DFT policy |
 | DFT artifacts | TBD by SoC flow |
@@ -835,7 +940,18 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | Timing corners | Defined by the consuming SoC implementation flow |
 | Delivery | Soft RTL; no hardened layout |
 
+### 17.3 Synthesis constraints of a safety build
+
+Redundant logic only helps if it is still there after synthesis and layout. With `PARA_ASIL_TARGET` 1 or 2 the implementer shall:
+
+- disable the merge of equal registers, retiming and optimization across hierarchy for `u_dcls_core`, `u_dcls_ctrl`, `u_csr_edc`, `u_capture_sync_dup`, `u_fault` and `u_safe_out`;
+- check in the final netlist that these instances and their flops exist;
+- place each copy apart from its original as far as the floorplan allows;
+- take `o_clk_timer_mon` from a flop at the end of the clock trunk, not from the clock pin.
+
 ## 18. Security, safety, and reliability
+
+### 18.1 Security and general reliability
 
 | Topic | Requirement / rationale | Verification |
 |---|---|---|
@@ -843,9 +959,80 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | PPROT | Ignored because `i_protect_en=0`; the SoC owns access control | APB access tests |
 | Secret clearing | No secrets; reset clears valid/control state | Reset test |
 | Timing leakage | Timer exposes timestamps to authorized software; no security claim | SoC review |
-| ECC/parity | None in baseline small FIFOs; sticky overrun/error required | Error tests |
-| Safety target | None supplied; no certification claim | Product review |
+| ECC/parity | None with `PARA_ASIL_TARGET` 0; sticky overrun/error required. Codes of section 18.2 with 1 and 2 | Error tests |
+| Safety target | `PARA_ASIL_TARGET`: none (default), ASIL B set or ASIL D set, as a Safety Element out of Context. No certification claim | Section 18.2 and `safety/` |
 | Fail-safe | Outputs safe on reset/invalid mode; queue faults sticky | Directed tests |
+
+### 18.2 Safety mechanisms in the IP
+
+`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. **The mechanisms are not in the RTL yet.**
+
+| Mechanism | 0 | 1 | 2 | What it does | Alarm bit | Reaction besides alarm and safe pins |
+|---|---|---|---|---|---|---|
+| SM-01 | | ✓ | ✓ | Lockstep of the timing core and the raw interrupt flags | `dcls_core` | None |
+| SM-02 | | ✓ | ✓ | CRC-8 of each configuration register with its address, checked every clock | `cfg_edc` | None |
+| SM-03 | | ✓ | ✓ | CRC-8 with sequence count on each record | `rec_cap`, `rec_cmp` | PSLVERR, or batch refused |
+| SM-04 | | | ✓ | Lockstep of APB decode, FIFO, arbiter, DMA control and stream bridge | `dcls_ctrl` | PSLVERR for an open access |
+| SM-05 | | ✓ | ✓ | Watchdogs of APB accesses and DMA handshakes | `wdt_apb`, `wdt_dma` | PSLVERR (APB) |
+| SM-06 | | ✓ | ✓ | Bus codes (section 6.5) | `bus_edc` | PSLVERR, no side effect |
+| SM-07 | | | ✓ | Second capture synchronizer | `capture` | None |
+| SM-08 | | ✓ | ✓ | Alarm collector, dual-rail output, safe pin levels, error injection | All bits | None |
+
+**Lockstep regions.** Each region has the one clock `i_clk_timer` and contains no synchronizer. Both the main logic and the copy use the one synchronized value of each asynchronous input.
+
+| Region | Inside | Outside |
+|---|---|---|
+| SM-01 | Counter, prescaler, timing stages, channels, filter logic, PWM input, raw interrupt flags, event logic of the top | Capture, halt and reset synchronizers |
+| SM-04 | APB decode, FIFO control, arbiter, DMA control, stream bridge | Storage (SM-03), registers (SM-02), read data selection (SM-06), synchronizers |
+
+The copy gets every input and its reset release 2 cycles after the main logic, and the comparator delays the main outputs by the same 2 cycles. The timer pins are compared at the output of `u_safe_out`; this compare is masked while an alarm holds the pins.
+
+**Register code (SM-02).** The code uses the CRC of section 6.5 over 39 bits: `PADDR[8:2]`, then the 32-bit register word with its reserved bits as 0.
+
+- Every register with an `rw` field has a code, 69 registers. `tmr_cap_pop`, `tmr_err_key` and `tmr_err_inj` have none, because hardware clears them. The W1C flags are in SM-01 or in `u_fault`.
+- The code is made from the request flops of `u_bus_edc`, after their check. It is stored with a write selection of its own, separate from the one in the generated CSR.
+- The check of each register uses the fixed address of that register. **A word that the CSR writes to a wrong register therefore raises `cfg_edc`, even when the code went the same wrong way (REC-12).** All register addresses give different codes.
+- When hardware clears `load`, `cap_clr` or `cmp_clr`, only the part of that bit is taken out of the code. The code is never made again from the register output, because that would hide an earlier upset.
+- Errors of 1, 2 or 3 bits in a word and its code are always found; other errors escape with a chance of about 1 in 256.
+- A write that is lost before both selections stays undetected. Software finds it when it reads the register back (section 11.2).
+
+**Safe pin levels.** While any bit of `tmr_alm` is 1, `o_timer_ch[n]` has the level `tmr_safe_lvl.level[n]`. This has the highest priority, above force control. The timer goes on internally. The pins come from flops in every build, and the safe level selection adds no clock of delay in normal operation.
+
+**Not covered by the IP.** Stopped or wrong clocks, missing or unexpected resets, supply faults, and faults of the pads, the board, the signal sources and the loads. The interrupt wire ends outside the IP; software supervises the period of each safety-relevant interrupt.
+
+### 18.3 Safety duties of the integrator
+
+> **The clock monitor, the reset monitor and the start-up LBIST are not part of this IP.** The safety scores count them, so an SoC that claims `PARA_ASIL_TARGET` 1 or 2 shall implement them.
+
+| Duty | Mechanism | What the SoC shall implement | IP signals |
+|---|---|---|---|
+| Clock monitor | SM-09 | Detect a stopped clock and a wrong frequency with an independent reference. Alarm within 1 ms, directly to the SoC fault manager. At least 90 % coverage; tested at each power-up | `i_clk_timer`, `o_clk_timer_mon` |
+| Reset monitor | SM-10 | Detect a reset that is active without a request or stays inactive after a request. Alarm within 1 ms, not through this IP. At least 90 % coverage; tested at each power-up | `i_rst_n_apb`, `i_rst_n_timer`, `o_rst_n_apb_mon`, `o_rst_n_timer_mon` |
+| Start-up test | SM-11 | LBIST (HSR-14) at each power-up before the first access, within 100 ms, at least 90 % stuck-at coverage; then the test of section 18.4 | Scan controls |
+| Bus codes | SM-06 | Make and check the codes of section 6.5 in the APB manager and the DMA controller, not in a bridge next to the IP. Report a wrong read code within 1 ms. **Without this check the ASIL D set fails its target and the ASIL B set has no margin (`safety/`, section 8)** | Code ports |
+| Alarm handling | SM-08 | Read both rails and treat equal rails as an alarm | `o_safety_alarm_p`, `o_safety_alarm_n` |
+| Supply and temperature | — | Monitor the supply domain of the IP; the lockstep depends on it | — |
+| Software | SM-02, SM-03, SM-05 | Sequence of section 11.2; `tmr_ctrl.dbg_en` stays 0 in operation; read each capture queue in use at least every 5 ms and check the number of records | Registers |
+
+### 18.4 Error injection
+
+Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactly one bit of `sel` and a legal `idx`. The error acts after this write access has ended. It changes only the input of the check, never a functional value.
+
+| `sel` bit | `idx` | What happens | Result |
+|---|---|---|---|
+| `dcls_core` | 0 timer pins, 1 capture record, 2 PWM-input result, 3 count and status, 4 raw interrupt flags and `o_irq_timer` | One comparator input of the group is inverted for one clock | Alarm bit |
+| `cfg_edc` | Register offset / 4 of a register with a code | One code bit is inverted at the check for one clock | Alarm bit |
+| `rec_cap`, `rec_cmp` | 0 | The free checker gets one test record of zeros with a wrong code bit. No capture edge and no DMA transfer is needed | Alarm bit |
+| `dcls_ctrl` | 0 APB, 1 FIFO and arbiter, 2 DMA control, 3 stream bridge | As `dcls_core` | Alarm bit |
+| `wdt_apb` | 0 | The next APB access starts with an expired limit; software reads `tmr_version` | PSLVERR for that read, alarm bit |
+| `wdt_dma` | 0 capture group, 1 compare/update group | The counter of the group sees an open handshake close to its limit; req does not change | Alarm bit |
+| `bus_edc` | 0 address code, 1 write data code | The received code of the next access, for 1 of the next write, is inverted in one bit; software writes 0 to `tmr_err_inj` | PSLVERR for that access, alarm bit |
+| `bus_edc` | 2 read data code | One bit of `o_apb_r_code` is inverted for the next access; software reads `tmr_version` | **Error report of the bus manager; no bit in `tmr_alm`** |
+| `capture` | Number of the capture pin | One of the two levels is inverted at the compare until the tolerance has passed | Alarm bit |
+
+- `tmr_err_inj_sts.armed` is 1 until the error has acted. `refused` is 1 when the last request was not accepted.
+- After each step software checks the alarm bit, both rails and the pin levels, then clears the bit and makes one good access.
+- A missing alarm means that the checker is lost; the IP shall then not be used for the safety function.
 
 ## 19. Requirement-to-verification traceability
 
@@ -897,6 +1084,19 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | REQ-TIME-001, REQ-TIME-002 | Timing-value staging and activation logic | TEST-019, TEST-021 | Sync/async simulation | PARA_COUNTER_WIDTH=32/64 |
 | REQ-RESET-001 | Top-level reset paths | TEST-010 | CDC/RDC and simulation | Both profiles |
 | REQ-RESET-002 | Timer/channel defaults and output safety | TEST-010 | Reset-value inspection and simulation | Both profiles |
+| REQ-SAFE-001 | m_vlsit_timer | TEST-023 | Regression, equivalence | All |
+| REQ-SAFE-002 | u_dcls_core, u_dcls_ctrl | TEST-025 | Fault injection, structural and CDC review | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-003 | u_csr_edc | TEST-026 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-004 | u_rec_crc_gen, u_rec_crc_chk | TEST-027 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-005 | u_wdt | TEST-028 | Directed simulation | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-006 | u_bus_edc | TEST-029 | Directed simulation, fault injection | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-007 | u_capture_sync_dup | TEST-030 | Fault injection, random simulation | CFG-ASIL-D |
+| REQ-SAFE-008 | u_fault | TEST-031 | Directed simulation | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-009 | u_safe_out | TEST-025, TEST-031 | Directed simulation, fault injection | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-010 | u_err_inj | TEST-032 | Directed simulation | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-011 | u_fault | TEST-031 | Directed simulation, layout review | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-012 | All safety modules | TEST-024 | Regression | CFG-ASIL-B, CFG-ASIL-D |
+| REQ-SAFE-013 | m_vlsit_timer | TEST-023 | Elaboration test | All |
 
 ## 20. Assumptions, dependencies, and decisions
 
@@ -947,10 +1147,17 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | DEC-043 | Decision | Question: how are DMA requests kept off until software is ready? Option A: enable bits `cap_en` and `cmp_en`, reset 0; Option B: no new bits. Answer: A. Firmware that uses Timer DMA must set the bits. | User selected 2026-12-24 |
 | DEC-044 | Decision | Question: which improvements of the 2026-12-23 review are added? Answer: CPU capture access, `upd_hold` and `load`, version and parameter registers, the input `i_dbg_halt`, the corrected armed status, an SDC template and a top-level testbench. An independent period per channel is not included; use one instance per period. | User selected 2026-12-24 |
 | DEC-045 | Decision | Question: which clock frequency is the timing target? Answer: 600 MHz. | User selected 2026-12-24 |
+| DEC-046 | Decision | Question: which safety mechanisms does the Timer get? Answer: the ASIL B set (SM-01, 02, 03, 05, 06, 08) and the ASIL D set (SM-01 to SM-08) by one parameter, with an alarm output, safe pin levels and error injection. The register address is part of the register code (REC-12). | User approved 2026-12-26 |
+| DEC-047 | Proposal | A safety build with `PARA_ASYNC` 1 stops the elaboration, because the lockstep regions are defined for one clock only. | Proposed 2026-12-26; to be confirmed |
+| DEC-048 | Proposal | SM-02 uses the CRC-8 of the bus codes in place of a 7-bit Hamming code. It finds the same errors of up to 3 bits. One more flop for each register is needed, but the stored code can then leave the IP as the read code. | Proposed 2026-12-26; to be confirmed |
+| DEC-049 | Proposal | The bus codes and the injection key are those of `033_OSPI_Controller`, so that one bus manager and one driver concept serve both IPs. | Proposed 2026-12-26; to be confirmed |
+| DEC-050 | Proposal | Every alarm sets all timer pins to their safe level, also an alarm that concerns only a measurement or a bus access. This is the simplest safe reaction; the cost is that one refused bus access stops the waveform until software clears the alarm. | Proposed 2026-12-26; to be confirmed |
+| DEC-051 | Proposal | Reset value of both watchdog limits: 3 000 000 cycles, 5 ms at 600 MHz. | Proposed 2026-12-26; to be confirmed |
+| DEC-052 | Proposal | Names and split of the safety modules in section 14.2. | To be confirmed with the RTL plan |
 | ASM-APP-001 | Assumption | Section 1.4 uses representative application examples and numeric settings from commercial MCU manuals, plus arithmetic explicitly identified as calculated. These examples explain purpose and benefit only; they are not new workload limits, timing guarantees, or target-product requirements. Timeout examples use three times the cited reference period solely to show how a system may choose a threshold. | Recorded 2026-11-01 |
 | TBD-DMA-1 | Resolved | Each accepted request is one independent burst on a 4-phase level req/ack pair; a valid ack releases/commits exactly the reserved record count; an invalid or spurious ack raises `dperr`, has no pop/commit side effect and holds the group until the CSR clear; the clear drops req, discards endpoint queue/reservation/staging state, waits for FIFO reset-busy completion and loads 0 into the clear bit | DEC-030, DEC-040, REQ-DMA-008 |
 | TBD-DMA-4 | Resolved | Round-robin capture arbitration; capture tag `[2:0]` channel and `[4:3]` edge (`00` rise, `01` fall); compare tag `[2:0]` channel and `[4:3]` target (`00` channel compare/PWM, `01` PERIOD, `10` prescaler, `11` one-pulse width); global channel ID is zero; invalid tags/values do not commit | DMA records |
-| TBD-CSR | Resolved | Prefix `tmr`; generated CSR module `m_vlsit_csr_timer`; workbook `m_timer_CSR_async_v0.20.xlsx`, with `ASYNC_CSR` canonical and `CSR` synchronous companion; map spans 0x0000–0x018C and stream data ports are at 0x0200/0x0204 | Register definitions are common across clock profiles |
+| TBD-CSR | Resolved | Prefix `tmr`; generated CSR module `m_vlsit_csr_timer`; workbook `m_timer_CSR_async_v0.21.xlsx`, with `ASYNC_CSR` canonical and `CSR` synchronous companion; map spans 0x0000–0x01AC and stream data ports are at 0x0200/0x0204 | Register definitions are common across clock profiles |
 | TBD-APB | Resolved | CSR writes require full-word strobes; partial strobes and unaligned addresses return PSLVERR; aligned unmapped access reads zero/writes ignored; PPROT ignored. Capture stream 0x0200 and compare/update stream 0x0204 return PSLVERR without side effect for empty/full/malformed/misordered accesses | APB access contract |
 | TBD-RESET | Resolved | Reuse one `m_vlsit_rst_sync` per APB/timer reset domain; active-low asynchronous assertion and synchronous local release. Hardware reset clears local request/queue state; SoC quiesces DMA first; in-flight burst may abort and queued data may be lost | User selected |
 | TBD-OUTPUT | Resolved | Reset/idle output low; force overrides disabled idle and compare/PWM/one-pulse waveform immediately; internal timing continues | DEC-023 |
@@ -958,9 +1165,9 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | TBD-PERF | Dependency | Clock target is set (DEC-045); min pulse width, process/library, area/power | Product sign-off |
 | TBD-DFT | Dependency | SoC scan/test profile | DFT integration |
 | TBD-WAVE | Resolved | WF-001 through WF-013 were approved between 2026-11-01 and 2026-12-24, then redrawn from RTL simulation and approved again on 2026-12-25. | Section 10.3 |
-| TBD-CSR-WB | Resolved | Versioned workbook `m_timer_CSR_async_v0.20.xlsx` contains 99 CSRs through 0x018C, eight channel banks, four PWM-input pair banks, split 64-bit timing values, fixed 16-bit prescaler, IRQ banks and DMA status. APB stream ports are separately mapped at 0x0200 and 0x0204. PWM-input and one-pulse selectors are three bits for capture inputs 0–7 | Workbook cross-check |
+| TBD-CSR-WB | Resolved | Versioned workbook `m_timer_CSR_async_v0.21.xlsx` contains 107 CSRs through 0x01AC, eight channel banks, eight safety registers, four PWM-input pair banks, split 64-bit timing values, fixed 16-bit prescaler, IRQ banks and DMA status. APB stream ports are separately mapped at 0x0200 and 0x0204. PWM-input and one-pulse selectors are three bits for capture inputs 0–7 | Workbook cross-check |
 | TBD-PWM-BND | Resolved | Up-count output is active while `CNT < compare`; down-count output is active while `CNT <= compare`; zero, PERIOD, and greater-than-PERIOD thresholds follow the comparator naturally; polarity inverts the physical output | DEC-027 |
-| TBD-CSR-GEN | Resolved | APB-CSR-Generator v3.7 (commit `a5ec92e`) generates the `ASYNC_CSR` sheet into `rtl/csr/RTL/`: 99 registers and 543 ports. The key `Register Event Sideband = 1` adds the read and write event outputs. In v3.7 a hardware clear wins over a software write of a self-clearing bit in the same clock. | `spec/csr/CSR_GENERATED.md` |
+| TBD-CSR-GEN | Resolved | APB-CSR-Generator v3.7 (commit `a5ec92e`) generated the `ASYNC_CSR` sheet of workbook v0.20 into `rtl/csr/RTL/`: 99 registers and 543 ports. A trial run with workbook v0.21 gives 107 registers and 586 ports; it replaces the RTL in the safety RTL step. The key `Register Event Sideband = 1` adds the read and write event outputs. In v3.7 a hardware clear wins over a software write of a self-clearing bit in the same clock. | `spec/csr/CSR_GENERATED.md` |
 | TBD-DMA-WIDTH | Dependency | Confirm the integrated DMA controller and channel programs support the 2/4/6/8-beat bursts required at 32-bit counter width and 3/6/9/12-beat bursts required at 64-bit counter width | Required before claiming 64-bit DMA-record support in integration |
 | TBD-STREAM-CDC | Resolved | One bundled-data req/ack toggle per APB stream beat; payload and response remain stable across the handshake; APB PREADY waits for the timer-domain acknowledgement; DMA queue ownership remains in timer core | DEC-033, REQ-IF-003 |
 
@@ -977,6 +1184,11 @@ Do not declare the two clocks asynchronous with `set_clock_groups`; this removes
 | Preload/shadow | Staged value committed at defined update boundary |
 | Tagged record | 32-bit metadata/channel word followed by a `PARA_COUNTER_WIDTH`-bit value |
 | Update event | Counter reload at PERIOD boundary |
+| ASIL | Automotive Safety Integrity Level of ISO 26262, A to D |
+| CRC, EDC | Cyclic Redundancy Check, Error Detecting Code |
+| LBIST | Logic Built-In Self-Test |
+| Lockstep | Two copies of the same logic with compared outputs |
+| Safe level | Pin level that is safe for the load, set in `tmr_safe_lvl` |
 
 ## 22. References used to shape this template
 
