@@ -4142,7 +4142,7 @@
                     "Bit Type": "ro",
                     "Bit Field": "[15:8]",
                     "Reset Value": "0x0",
-                    "Description": "Minor number of the IP release: 22 for specification v0.22."
+                    "Description": "Minor number of the IP release: 23 for specification v0.23."
                 },
                 {
                     "Bit Name": "rev_major",
@@ -4306,6 +4306,305 @@
                     "Bit Name": "reserved",
                     "Bit Type": "ro",
                     "Bit Field": "[31:1]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_safe_cap",
+            "Offset": "0x0190",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Safety capability register. Reports which safety mechanisms the build contains.",
+            "Bits": [
+                {
+                    "Bit Name": "asil_target",
+                    "Bit Type": "ro",
+                    "Bit Field": "[1:0]",
+                    "Reset Value": "0x0",
+                    "Description": "ASIL target of the build. Reports PARA_ASIL_TARGET.\n\nUsage: Read at start-up and compare with the expected build.\n\nValues:\n0x0 no mechanism;\n0x1 ASIL B set;\n0x2 ASIL D set.\n\nUnit: none.\n\nLimits: constant for one build; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[15:2]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                },
+                {
+                    "Bit Name": "mechanisms",
+                    "Bit Type": "ro",
+                    "Bit Field": "[23:16]",
+                    "Reset Value": "0x0",
+                    "Description": "Implemented mechanisms. Bit n is 1 when SM-0(n+1) is in the build.\n\nUsage: Read at start-up to select the self-test.\n\nValues:\n0xB7 ASIL B set: SM-01, SM-02, SM-03, SM-05, SM-06 and SM-08;\n0xFF ASIL D set: SM-01 to SM-08.\n\nUnit: none.\n\nLimits: constant for one build; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:24]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_alm",
+            "Offset": "0x0194",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Safety alarm status register. Holds the sticky result of every safety checker. The alarm outputs are active and the timer pins stay at their safe level while any bit is 1.",
+            "Bits": [
+                {
+                    "Bit Name": "dcls_core",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Core lockstep error (SM-01). The timing core and its copy differed.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "cfg_edc",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Register code error (SM-02). A register word differed from its code.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "rec_cap",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[2]",
+                    "Reset Value": "0x0",
+                    "Description": "Capture record error (SM-03). A capture record had a wrong code or sequence.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "rec_cmp",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[3]",
+                    "Reset Value": "0x0",
+                    "Description": "Compare record error (SM-03). A compare/update batch had a wrong code or sequence and was refused.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "dcls_ctrl",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[4]",
+                    "Reset Value": "0x0",
+                    "Description": "Control lockstep error (SM-04). The APB, FIFO and DMA control and its copy differed.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: present only for PARA_ASIL_TARGET 2; a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "wdt_apb",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[5]",
+                    "Reset Value": "0x0",
+                    "Description": "APB watchdog (SM-05). An APB access was longer than its limit and was ended with PSLVERR.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "wdt_dma",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[6]",
+                    "Reset Value": "0x0",
+                    "Description": "DMA watchdog (SM-05). A DMA handshake was longer than its limit.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "bus_edc",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[7]",
+                    "Reset Value": "0x0",
+                    "Description": "APB bus code error (SM-06). An access had a wrong address or write data code and was refused.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "capture",
+                    "Bit Type": "w1c",
+                    "Bit Field": "[8]",
+                    "Reset Value": "0x0",
+                    "Description": "Capture synchronizer error (SM-07). The two synchronizers of a pin differed for more than 2 cycles.\n\nUsage: Read after an alarm; write one to clear.\n\nValues:\n0x0 no error;\n0x1 error seen.\n\nUnit: none.\n\nLimits: present only for PARA_ASIL_TARGET 2; a new error in the clock of the clear stays set; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:9]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_safe_lvl",
+            "Offset": "0x0198",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Safe level register. Selects the level of each timer pin while an alarm is active.",
+            "Bits": [
+                {
+                    "Bit Name": "level",
+                    "Bit Type": "rw",
+                    "Bit Field": "[7:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Safe pin level. Bit n is the physical level of o_timer_ch[n] while any bit of tmr_alm is 1.\n\nUsage: Program to the level that is safe for the load before the timer starts.\n\nValues:\n0x0 pin low during an alarm;\n0x1 pin high during an alarm.\n\nUnit: none.\n\nLimits: independent of polarity, idle level and force control; bits at and above PARA_OUTPUT_COUNT have no pin; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:8]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_wdt_apb",
+            "Offset": "0x019c",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x002DC6C0",
+            "Description": "APB watchdog register. Limits the time of one APB access.",
+            "Bits": [
+                {
+                    "Bit Name": "limit",
+                    "Bit Type": "rw",
+                    "Bit Field": "[23:0]",
+                    "Reset Value": "0x2DC6C0",
+                    "Description": "Longest time of one APB access, from the first ACCESS cycle to PREADY.\n\nUsage: Program for the real clock frequency before the timer starts.\n\nValues:\n0x000001 to 0xFFFFFF limit in clock cycles;\n0x000000 acts as the reset value, 5 ms at 600 MHz.\n\nUnit: i_clk_timer cycle.\n\nLimits: the safety concept allows 5 ms at most; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:24]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_wdt_dma",
+            "Offset": "0x01a0",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x002DC6C0",
+            "Description": "DMA watchdog register. Limits the time of one DMA handshake of each group.",
+            "Bits": [
+                {
+                    "Bit Name": "limit",
+                    "Bit Type": "rw",
+                    "Bit Field": "[23:0]",
+                    "Reset Value": "0x2DC6C0",
+                    "Description": "Longest time of one DMA handshake, from the rise of req to the fall of ack. Each of the two groups has its own counter.\n\nUsage: Program for the real clock frequency before a DMA enable bit is set.\n\nValues:\n0x000001 to 0xFFFFFF limit in clock cycles;\n0x000000 acts as the reset value, 5 ms at 600 MHz.\n\nUnit: i_clk_timer cycle.\n\nLimits: the safety concept allows 5 ms at most; longer than the longest service time of the DMA controller; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:24]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_err_key",
+            "Offset": "0x01a4",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Error injection key register. Unlocks one injection request.",
+            "Bits": [
+                {
+                    "Bit Name": "key",
+                    "Bit Type": "rwi",
+                    "Bit Field": "[15:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Injection key. Must hold 0xA55C when tmr_err_inj is written.\n\nUsage: Write 0xA55C, then write tmr_err_inj.\n\nValues:\n0xA55C unlocked;\n0x0000 locked, like every other value.\n\nUnit: none.\n\nLimits: hardware writes 0 after every injection request; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:16]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_err_inj",
+            "Offset": "0x01a8",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Error injection register. Requests one self-test error in one checker.",
+            "Bits": [
+                {
+                    "Bit Name": "sel",
+                    "Bit Type": "rwi",
+                    "Bit Field": "[8:0]",
+                    "Reset Value": "0x0",
+                    "Description": "Checker select. The bit order is that of tmr_alm.\n\nUsage: Set exactly one bit, together with idx, while the timer is stopped and the DMA is idle.\n\nValues:\n0x000 no request;\n0x001 to 0x100 one bit set selects a checker.\n\nUnit: none.\n\nLimits: hardware writes 0 in the next clock; the error changes only the check and never a functional value; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[15:9]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                },
+                {
+                    "Bit Name": "idx",
+                    "Bit Type": "rwi",
+                    "Bit Field": "[22:16]",
+                    "Reset Value": "0x0",
+                    "Description": "Position inside the checker.\n\nUsage: Write together with sel.\n\nValues:\ncfg_edc register offset divided by 4;\ndcls_core and dcls_ctrl group of compared signals;\nbus_edc 0x0 address code, 0x1 write data code, 0x2 read data code;\nwdt_dma 0x0 capture group, 0x1 compare/update group;\ncapture number of the capture pin;\nother checkers 0x0.\n\nUnit: none.\n\nLimits: a value that does not exist is refused; the groups are listed in section 18.4 of the specification; hardware writes 0 in the next clock; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:23]",
+                    "Reset Value": "0x0",
+                    "Description": "Reserved; reads zero."
+                }
+            ]
+        },
+        {
+            "Register Name": "tmr_err_inj_sts",
+            "Offset": "0x01ac",
+            "Repeat Mode": "NONE",
+            "Count or Default": "1",
+            "Offset Stride": "4",
+            "Maximum Count": "1",
+            "Reset Value": "0x00000000",
+            "Description": "Error injection status register. Reports the state of the last injection request.",
+            "Bits": [
+                {
+                    "Bit Name": "armed",
+                    "Bit Type": "ro",
+                    "Bit Field": "[0]",
+                    "Reset Value": "0x0",
+                    "Description": "Injection pending. The checker has not seen the error yet.\n\nUsage: Read after a request.\n\nValues:\n0x0 none pending;\n0x1 pending.\n\nUnit: none.\n\nLimits: available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "refused",
+                    "Bit Type": "ro",
+                    "Bit Field": "[1]",
+                    "Reset Value": "0x0",
+                    "Description": "Request refused. The last request had a wrong key, not exactly one bit in sel, a checker or idx that does not exist, a running timer, an active DMA or a pending injection.\n\nUsage: Read after a request.\n\nValues:\n0x0 accepted;\n0x1 refused.\n\nUnit: none.\n\nLimits: a request while another one is pending cancels the pending one; available only when PARA_ASIL_TARGET is 1 or 2; otherwise the address reads 0 and ignores writes."
+                },
+                {
+                    "Bit Name": "reserved",
+                    "Bit Type": "ro",
+                    "Bit Field": "[31:2]",
                     "Reset Value": "0x0",
                     "Description": "Reserved; reads zero."
                 }

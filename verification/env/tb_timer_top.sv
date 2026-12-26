@@ -7,7 +7,9 @@
  * Description  : Top-level directed test of m_vlsit_timer through its ports only. One test runs
  *                per simulation: +TEST=<number>. Tests 1 to 18 match PB-01 to PB-18 of
  *                review/impl_2026-12-23. Tests from 20 cover the added functions and need
- *                the define TB_V022. The result line is "RESULT PASS|FAIL|SKIP".
+ *                the define TB_V022. The define TB_SAFE connects the ports of the safety builds;
+ *                TB_ASIL selects the build, and every test then uses bus codes and checks that
+ *                no alarm is raised. Tests 223 to 232 are TEST-023 to TEST-032. The result line is "RESULT PASS|FAIL|SKIP".
  */
 `timescale 1ns/1ps
 
@@ -16,6 +18,7 @@ module tb_timer_top;
   parameter int TB_ASYNC = 0;
   parameter int TB_CAP   = 4;
   parameter int TB_OUT   = 4;
+  parameter int TB_ASIL  = 0;
   localparam int LP_BEATS = 1 + TB_W/32;
 
   // Register offsets
@@ -41,6 +44,15 @@ module tb_timer_top;
   logic [TB_CAP-1:0] cap = '0;
   wire  [TB_OUT-1:0] tch;
   logic dbg_halt = 1'b0;
+  logic [2:0]  pprot = 3'b000;
+  logic [7:0]  a_code = '0, w_code = '0;
+  logic [7:0]  a_flip = '0, w_flip = '0;   // wrong code bits for the next transfer
+  wire  [7:0]  r_code;
+  wire  alarm_p, alarm_n, clk_mon, rst_apb_mon, rst_tmr_mon;
+  bit   alarm_ok = 1'b0;                   // 1 while a test expects an alarm
+  bit   rcode_ok = 1'b0;                   // 1 while a test expects a wrong read code
+  int   rcode_bad = 0;
+  int   apb_wait = 0;                      // wait states of the last transfer
 
   always #5 clk_apb = ~clk_apb;
   always #3.7 clk_free = ~clk_free;
@@ -52,13 +64,21 @@ module tb_timer_top;
   m_vlsit_timer #(
     .PARA_CAPTURE_COUNT (TB_CAP), .PARA_OUTPUT_COUNT (TB_OUT),
     .PARA_COUNTER_WIDTH (TB_W),   .PARA_ASYNC (TB_ASYNC)
+`ifdef TB_SAFE
+    , .PARA_ASIL_TARGET (TB_ASIL)
+`endif
   ) dut (
     .i_clk_apb (clk_apb), .i_rst_n_apb (rst_n_apb), .i_clk_timer (clk_tmr), .i_rst_n_timer (rst_n_tmr),
     .i_psel_apb (psel), .i_penable_apb (penable), .i_pwrite_apb (pwrite), .i_paddr_apb (paddr),
-    .i_pwdata_apb (pwdata), .i_pstrb_apb (pstrb), .i_pprot_apb (3'b000),
+    .i_pwdata_apb (pwdata), .i_pstrb_apb (pstrb), .i_pprot_apb (pprot),
     .o_pready_apb (pready), .o_prdata_apb (prdata), .o_pslverr_apb (pslverr),
 `ifdef TB_V022
     .i_dbg_halt (dbg_halt),
+`endif
+`ifdef TB_SAFE
+    .i_apb_a_code (a_code), .i_apb_w_code (w_code), .o_apb_r_code (r_code),
+    .o_safety_alarm_p (alarm_p), .o_safety_alarm_n (alarm_n), .o_clk_timer_mon (clk_mon),
+    .o_rst_n_apb_mon (rst_apb_mon), .o_rst_n_timer_mon (rst_tmr_mon),
 `endif
     .i_capture_ch (cap), .o_timer_ch (tch), .o_irq_timer (irq),
     .o_dma_cap_req (cap_req), .i_dma_cap_ack (cap_ack),
@@ -79,12 +99,35 @@ module tb_timer_top;
     end
   endtask
 
+  // Bus code of spec section 6.5: CRC-8, polynomial 0x07, start 0, first bit first, inverted.
+  function automatic logic [7:0] crc8(input logic [63:0] d, input int n);
+    logic [7:0] c;
+    c = 8'h00;
+    for (int i = n - 1; i >= 0; i--) c = {c[6:0], 1'b0} ^ ((c[7] ^ d[i]) ? 8'h07 : 8'h00);
+    crc8 = ~c;
+  endfunction
+
+`ifdef TB_SAFE
+  // Checks in every clock: no alarm that a test does not expect, and opposite rails.
+  always @(negedge clk_tmr) if (rst_n_tmr && rst_n_apb) begin
+    if (TB_ASIL == 0) begin
+      if ({alarm_p, alarm_n, clk_mon, rst_apb_mon, rst_tmr_mon, r_code} !== 13'd0)
+        chk(1'b0, "safety output not 0 with target 0");
+    end else begin
+      if (alarm_p === alarm_n) chk(1'b0, "alarm rails are equal");
+      if (alarm_p === 1'b1 && !alarm_ok) begin chk(1'b0, "alarm in fault-free operation"); alarm_ok = 1'b1; end
+    end
+  end
+`endif
+
   // APB transfer; a missing PREADY is reported instead of blocking the run.
   task automatic apb(input bit wr, input logic [15:0] a, input logic [31:0] d, input logic [3:0] s = 4'hf);
     int guard;
     guard = 0;
     @(posedge clk_apb);
     psel <= 1'b1; penable <= 1'b0; pwrite <= wr; paddr <= a; pwdata <= d; pstrb <= wr ? s : 4'h0;
+    a_code <= crc8({44'd0, pprot, wr, a}, 20) ^ a_flip;
+    w_code <= (wr ? crc8({28'd0, s, d}, 36) : 8'($urandom)) ^ w_flip;
     @(posedge clk_apb);
     penable <= 1'b1;
     @(posedge clk_apb);
@@ -92,8 +135,14 @@ module tb_timer_top;
       guard++;
       @(posedge clk_apb);
     end
-    rd = prdata; err = pslverr;
+    rd = prdata; err = pslverr; apb_wait = guard;
     if (guard >= 200) chk(1'b0, "APB transfer without PREADY");
+`ifdef TB_SAFE
+    if (TB_ASIL != 0 && r_code !== crc8({31'd0, pslverr, prdata}, 33)) begin
+      rcode_bad++;
+      if (!rcode_ok) chk(1'b0, $sformatf("read code %h for address %h data %h", r_code, a, prdata));
+    end
+`endif
     psel <= 1'b0; penable <= 1'b0;
   endtask
   task automatic wr(input logic [15:0] a, input logic [31:0] d);
@@ -478,6 +527,9 @@ module tb_timer_top;
 `ifdef TB_V022
   `include "tb_timer_top_v022.svh"
 `endif
+`ifdef TB_SAFE
+  `include "tb_timer_top_safe.svh"
+`endif
 
   int t;
   initial begin
@@ -502,14 +554,17 @@ module tb_timer_top;
       18: t_one_reset();
       104: t_restart(1'b1);
       106: t_pwm_in(1'b1, 170, 33);
+`ifdef TB_SAFE
+      223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 330, 331: t_safe(t);
+`endif
 `ifdef TB_V022
       default: t_v022(t);
 `else
       default: skipped = 1'b1;
 `endif
     endcase
-    $display("RESULT %s test=%0d W=%0d ASYNC=%0d CAP=%0d OUT=%0d checks=%0d errors=%0d",
-             (errors != 0) ? "FAIL" : skipped ? "SKIP" : "PASS", t, TB_W, TB_ASYNC, TB_CAP, TB_OUT, checks, errors);
+    $display("RESULT %s test=%0d W=%0d ASYNC=%0d CAP=%0d OUT=%0d ASIL=%0d checks=%0d errors=%0d",
+             (errors != 0) ? "FAIL" : skipped ? "SKIP" : "PASS", t, TB_W, TB_ASYNC, TB_CAP, TB_OUT, TB_ASIL, checks, errors);
     $finish;
   end
   initial begin

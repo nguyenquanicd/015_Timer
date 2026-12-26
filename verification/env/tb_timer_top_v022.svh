@@ -82,7 +82,7 @@
   endtask
 
   task automatic t_ident();
-    rdc(A_VER); chk(rd == 32'h0000_1600, $sformatf("version %h", rd));
+    rdc(A_VER); chk(rd == 32'h0000_1700, $sformatf("version %h", rd));
     rdc(A_PARAM);
     chk(rd == {22'd0, TB_ASYNC == 1, TB_W == 64, TB_OUT[3:0], TB_CAP[3:0]}, $sformatf("parameters %h", rd));
   endtask

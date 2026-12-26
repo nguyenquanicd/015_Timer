@@ -51,6 +51,7 @@ module m_vlsit_timer_timing_stage #(
   // A 32-bit profile completes on its low word; a 64-bit profile requires both write events.
   assign w_pair_complete = (PARA_VALUE_WIDTH == 32) ? i_write_low :
                            ((reg_low_seen | i_write_low) & (reg_high_seen | i_write_high));
+  // A complete value becomes active at the boundary
   assign w_pending_commit = i_activate & reg_pending_valid;
   assign o_active_value = reg_active_value;
   assign o_pending_value = reg_pending_value;

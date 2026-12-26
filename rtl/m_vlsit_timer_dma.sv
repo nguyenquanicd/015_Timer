@@ -3,10 +3,12 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-11-04
- * Description  : Two 4-phase level req/ack DMA handshakes (capture and compare/update), capture
- *                reservation, compare/update staging, tagged validation, transactional burst
- *                completion on ack, and CSR-controlled recovery for the Timer stream ports.
+ * Date         : 2026-12-26
+ * Description  : Control of the two DMA groups: req/ack handshake, burst reservation, stream
+ *                beat checks, record parser and clear sequence. The capture group sends tagged
+ *                timestamps, the compare/update group receives timing values that are applied
+ *                together. The records are stored outside, in m_vlsit_timer_rec_mem, so this
+ *                module can be part of the lockstep region of SM-04.
  */
 `timescale 1ns/1ps
 
@@ -19,73 +21,93 @@ module m_vlsit_timer_dma #(
   // Parameter values: 1 through 8; default is 4.
   // Parameter unit: channel
   parameter logic [31:0] PARA_OUTPUT_COUNT = 4,
-  localparam logic [31:0] LPARA_RECORD_W = 32 + PARA_COUNTER_WIDTH,
-  localparam logic [31:0] LPARA_ADDR_CAPTURE_STREAM = 32'h0000_0200,
-  localparam logic [31:0] LPARA_ADDR_COMPARE_STREAM = 32'h0000_0204
+  // Parameter Description: 1 adds one wait clock after the copy of the capture records, so that the
+  // registered result of the record check is ready before the first read.
+  // Parameter values: 0 (no record check) or 1 (record check present); default is 0.
+  // Parameter unit: none
+  parameter logic [31:0] PARA_REC_CHECK = 32'd0,
+  localparam logic [31:0] LPARA_RECORD_W = 32 + PARA_COUNTER_WIDTH
 ) (
   // Timer clock and reset
-  input  wire                         i_clk_timer,
-  input  wire                         i_rst_n_timer,
+  input  wire                       i_clk_timer,
+  input  wire                       i_rst_n_timer,
 
   // Capture-record queue input and dequeue control
-  input  wire                         i_cap_valid,
-  input  wire  [LPARA_RECORD_W-1:0]   i_cap_head,
-  input  wire  [2:0]                  i_cap_level,
-  input  wire                         i_cap_flush_busy,
-  output logic                        o_cap_pop,
-  output logic                        o_cap_flush_clear,
+  input  wire                       i_cap_valid,
+  input  wire  [2:0]                i_cap_level,
+  input  wire                       i_cap_flush_busy,
+  output logic                      o_cap_pop,
+  output logic                      o_cap_flush_clear,
+
+  // Reserved capture records: write position, read position and read progress
+  output logic [1:0]                o_cap_copy_idx,
+  output logic [1:0]                o_cap_rd_idx,
+  output logic [1:0]                o_cap_rd_beat,
+  output logic                      o_cap_rd_en,
+  output logic                      o_cap_rec_open,
+  output logic                      o_cap_rec_done,
+
+  // Staged and committed compare/update records: write control, record kinds of the stage
+  output logic [LPARA_RECORD_W-1:0] o_cmp_record,
+  output logic                      o_cmp_stage_wr,
+  output logic [1:0]                o_cmp_stage_idx,
+  output logic                      o_cmp_commit,
+  output logic [2:0]                o_cmp_expected,
+  output logic                      o_cmp_clear,
+  output logic                      o_cmp_beat_en,
+  output logic [1:0]                o_cmp_beat_idx,
+  input  wire  [3:0][1:0]           i_cmp_stage_kind,
 
   // DMA enables, record-count configuration and timer boundary
-  input  wire                         i_cap_en,
-  input  wire                         i_cmp_en,
-  input  wire  [1:0]                  i_cap_record_cfg,
-  input  wire  [1:0]                  i_cmp_record_cfg,
-  input  wire                         i_update_event,
+  input  wire                       i_cap_en,
+  input  wire                       i_cmp_en,
+  input  wire  [1:0]                i_cap_record_cfg,
+  input  wire  [1:0]                i_cmp_record_cfg,
+  input  wire                       i_update_event,
 
   // Capture and compare/update req/ack handshakes (synchronous to i_clk_timer)
-  output logic                        o_dma_cap_req,
-  input  wire                         i_dma_cap_ack,
-  output logic                        o_dma_cmp_req,
-  input  wire                         i_dma_cmp_ack,
+  output logic                      o_dma_cap_req,
+  input  wire                       i_dma_cap_ack,
+  output logic                      o_dma_cmp_req,
+  input  wire                       i_dma_cmp_ack,
 
   // CSR clear requests and completion pulses (the pulse loads 0 into the rwi clear bit)
-  input  wire                         i_cap_clr,
-  input  wire                         i_cmp_clr,
-  output logic                        o_cap_clr_done,
-  output logic                        o_cmp_clr_done,
+  input  wire                       i_cap_clr,
+  input  wire                       i_cmp_clr,
+  output logic                      o_cap_clr_done,
+  output logic                      o_cmp_clr_done,
 
   // APB stream beat in the timer domain
-  input  wire                         i_stream_req,
-  input  wire                         i_stream_write,
-  input  wire  [15:0]                 i_stream_addr,
-  input  wire  [31:0]                 i_stream_wdata,
-  input  wire  [3:0]                  i_stream_wstrb,
-  output logic                        o_stream_ready,
-  output logic [31:0]                 o_stream_rdata,
-  output logic                        o_stream_error,
+  input  wire                       i_stream_req,
+  input  wire                       i_stream_write,
+  input  wire                       i_stream_cap_sel,
+  input  wire                       i_stream_cmp_sel,
+  input  wire  [31:0]               i_stream_wdata,
+  input  wire  [3:0]                i_stream_wstrb,
+  output logic                      o_stream_ready,
+  output logic                      o_stream_error,
 
   // Transactional compare/update batch, consumed atomically at a boundary
-  output logic                        o_update_batch_valid,
-  output logic [2:0]                  o_update_batch_count,
-  output logic [4*LPARA_RECORD_W-1:0] o_update_batch_data,
-  output logic                        o_update_period_sel,
-  output logic                        o_update_period_zero,
-  output logic                        o_update_prescale_sel,
-  output logic                        o_update_prescale_zero,
-  output logic                        o_dma_error_event,
-  output logic                        o_cmp_overflow_event,
+  output logic                      o_update_batch_valid,
+  output logic [2:0]                o_update_batch_count,
+  output logic                      o_update_period_sel,
+  output logic                      o_update_period_zero,
+  output logic                      o_update_prescale_sel,
+  output logic                      o_update_prescale_zero,
+  output logic                      o_dma_error_event,
+  output logic                      o_cmp_overflow_event,
 
   // DMA and reservation state for the CSR status register
-  output logic [2:0]                  o_cap_queue_level,
-  output logic [2:0]                  o_cmp_queue_level,
-  output logic [2:0]                  o_cap_reserved_count,
-  output logic [2:0]                  o_cmp_reserved_count,
-  output logic                        o_cap_req_status,
-  output logic                        o_cap_burst_status,
-  output logic                        o_cap_clr_status,
-  output logic                        o_cmp_req_status,
-  output logic                        o_cmp_burst_status,
-  output logic                        o_cmp_clr_status
+  output logic [2:0]                o_cap_queue_level,
+  output logic [2:0]                o_cmp_queue_level,
+  output logic [2:0]                o_cap_reserved_count,
+  output logic [2:0]                o_cmp_reserved_count,
+  output logic                      o_cap_req_status,
+  output logic                      o_cap_burst_status,
+  output logic                      o_cap_clr_status,
+  output logic                      o_cmp_req_status,
+  output logic                      o_cmp_burst_status,
+  output logic                      o_cmp_clr_status
 );
 
   // Handshake state of each DMA group. REQ holds req until ack, WAITLOW holds the group until the
@@ -105,7 +127,7 @@ module m_vlsit_timer_dma #(
   dma_state_type_def w_fsm_cmp_nxt_state;
 
   // Capture reservation and burst state
-  logic [LPARA_RECORD_W-1:0] reg_cap_reserved [3:0];
+  logic w_cap_rd_wait;
   logic [2:0] reg_cap_expected;
   logic [2:0] w_cap_cfg_records;
   logic [2:0] reg_cap_fill_count;
@@ -132,8 +154,6 @@ module m_vlsit_timer_dma #(
   logic reg_cap_flush_busy_seen;
 
   // Compare/update write parser and commit batch state
-  logic [LPARA_RECORD_W-1:0] reg_cmp_stage [3:0];
-  logic [LPARA_RECORD_W-1:0] reg_cmp_batch [3:0];
   logic [2:0] reg_cmp_expected;
   logic [2:0] w_cmp_cfg_records;
   logic [2:0] reg_cmp_received;
@@ -172,7 +192,6 @@ module m_vlsit_timer_dma #(
   logic [LPARA_RECORD_W-1:0] w_cmp_record_input;
   logic reg_cap_error_event;
   logic reg_cmp_error_event;
-  logic [31:0] w_stream_read_data;
   logic w_stream_error;
   logic w_stream_ready;
   logic w_stream_address_valid;
@@ -188,11 +207,13 @@ module m_vlsit_timer_dma #(
   // empty staging area.
   assign w_cap_request = i_cap_en & ~reg_cap_active & ~reg_cap_copying & ~reg_cap_filled &
                          ~i_dma_cap_ack & (i_cap_level >= w_cap_cfg_records);
+  // A compare burst is requested when no batch waits
   assign w_cmp_request = i_cmp_en & ~reg_cmp_active & ~reg_cmp_batch_valid & ~i_dma_cmp_ack;
   assign w_cap_ack_spurious = i_dma_cap_ack & ~reg_cap_ack_d;
   assign w_cmp_ack_spurious = i_dma_cmp_ack & ~reg_cmp_ack_d;
   assign w_cap_start = (reg_fsm_cap_current_state == ENUM_ST_DMA_IDLE) & ~i_cap_clr &
                        ~w_cap_ack_spurious & w_cap_request;
+  // Start of a compare burst
   assign w_cmp_start = (reg_fsm_cmp_current_state == ENUM_ST_DMA_IDLE) & ~i_cmp_clr &
                        ~w_cmp_ack_spurious & w_cmp_request;
 
@@ -201,9 +222,11 @@ module m_vlsit_timer_dma #(
   assign w_cmp_ack_good = reg_cmp_active & ~reg_cmp_invalid &
                           (reg_cmp_received == reg_cmp_expected) &
                           (reg_cmp_beat_index == '0);
+  // End of a complete capture burst
   assign w_cap_release = (reg_fsm_cap_current_state == ENUM_ST_DMA_REQ) & i_dma_cap_ack & w_cap_ack_good;
   assign w_cmp_commit  = (reg_fsm_cmp_current_state == ENUM_ST_DMA_REQ) & i_dma_cmp_ack & w_cmp_ack_good;
 
+  // One record is copied from the queue in each clock
   assign w_cap_copy = reg_cap_copying & i_cap_valid;
   assign w_cap_copy_last = w_cap_copy & ((reg_cap_fill_count + 1'b1) >= reg_cap_expected);
   // CLEAR state decodes of both groups.
@@ -219,8 +242,10 @@ module m_vlsit_timer_dma #(
   assign w_cap_clr_busy = (reg_fsm_cap_current_state == ENUM_ST_DMA_CLEAR) |
                           (reg_fsm_cap_current_state == ENUM_ST_DMA_WAIT) |
                           (reg_fsm_cap_current_state == ENUM_ST_DMA_DONE);
+  // A clear is active or asked for
   assign w_cmp_clr_busy = (reg_fsm_cmp_current_state == ENUM_ST_DMA_CLEAR) |
                           (reg_fsm_cmp_current_state == ENUM_ST_DMA_DONE);
+  // Request outputs
   assign o_dma_cap_req = reg_cap_req;
   assign o_dma_cmp_req = reg_cmp_req;
 
@@ -230,6 +255,7 @@ module m_vlsit_timer_dma #(
   assign o_cap_reserved_count = reg_cap_active ? reg_cap_expected : 3'd0;
   assign o_cmp_reserved_count = reg_cmp_active ? (reg_cmp_expected - reg_cmp_received) :
                                 reg_cmp_batch_valid ? reg_cmp_batch_count : 3'd0;
+  // State for the status register
   assign o_cap_req_status = reg_cap_req;
   assign o_cap_burst_status = reg_cap_active;
   assign o_cap_clr_status = w_cap_clr_busy;
@@ -242,16 +268,48 @@ module m_vlsit_timer_dma #(
   assign o_update_period_zero = reg_upd_period_zero;
   assign o_update_prescale_sel = reg_cmp_batch_valid & reg_upd_prescale_sel;
   assign o_update_prescale_zero = reg_upd_prescale_zero;
-  assign o_update_batch_data = {reg_cmp_batch[3], reg_cmp_batch[2],
-                                reg_cmp_batch[1], reg_cmp_batch[0]};
+
+  // Record storage control. The storage and the read data selection are outside of this module.
+  assign o_cap_copy_idx  = reg_cap_fill_count[1:0];
+  assign o_cap_rd_idx    = reg_cap_record_index[1:0];
+  assign o_cap_rd_beat   = reg_cap_beat_index;
+  assign o_cap_rd_en     = w_cap_stream_handshake;
+  assign o_cap_rec_open  = reg_cap_filled & (reg_cap_record_index < reg_cap_expected);
+  assign o_cap_rec_done  = w_cap_stream_handshake & w_cap_beat_last;
+  assign o_cmp_record    = w_cmp_record_input;
+  assign o_cmp_stage_wr  = w_cmp_record_end & w_cmp_tag_valid;
+  assign o_cmp_stage_idx = reg_cmp_received[1:0];
+  assign o_cmp_commit    = w_cmp_commit;
+  assign o_cmp_expected  = reg_cmp_expected;
+  assign o_cmp_clear     = w_cmp_clear;
+  assign o_cmp_beat_en   = w_cmp_stream_handshake;
+  assign o_cmp_beat_idx  = reg_cmp_beat_index;
+
+  // A read waits while the records are copied and, with a record check, one clock longer.
+  generate
+    if (PARA_REC_CHECK == 32'd1) begin : gen_rec_wait
+      logic reg_cap_copying_dly;
+      // With the record check a read waits one more clock for the check result
+      always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_copying_dly
+        if (!i_rst_n_timer)
+          reg_cap_copying_dly <= 1'b0;
+        else
+          reg_cap_copying_dly <= reg_cap_copying;
+      end
+      // A read waits for the copy and the check
+      assign w_cap_rd_wait = reg_cap_copying | reg_cap_copying_dly;
+    end else begin : gen_no_rec_wait
+      // A read waits for the copy
+      assign w_cap_rd_wait = reg_cap_copying;
+    end
+  endgenerate
 
   // Determine whether a stream address and operation are valid before changing any queue state.
-  assign w_stream_address_valid = (i_stream_addr == LPARA_ADDR_CAPTURE_STREAM[15:0]) |
-                                  (i_stream_addr == LPARA_ADDR_COMPARE_STREAM[15:0]);
-  assign w_cap_stream_access = i_stream_req &
-                               (i_stream_addr == LPARA_ADDR_CAPTURE_STREAM[15:0]);
-  assign w_cmp_stream_access = i_stream_req &
-                               (i_stream_addr == LPARA_ADDR_COMPARE_STREAM[15:0]);
+  assign w_stream_address_valid = i_stream_cap_sel | i_stream_cmp_sel;
+  // Stream port decode
+  assign w_cap_stream_access = i_stream_req & i_stream_cap_sel;
+  // Compare/update stream port
+  assign w_cmp_stream_access = i_stream_req & i_stream_cmp_sel;
   // The record index moves on with the last beat of a record, so it tells when a burst is read.
   assign w_capture_stream_done = reg_cap_filled & (reg_cap_record_index >= reg_cap_expected);
   assign w_compare_stream_room = (reg_cmp_received < reg_cmp_expected) &
@@ -260,6 +318,7 @@ module m_vlsit_timer_dma #(
   generate
     if (PARA_COUNTER_WIDTH == 64) begin : gen_cmp_record_64
       logic [31:0] reg_cmp_value_low;
+      // Low value word, held for the high word
       always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_value_low
         if (!i_rst_n_timer)
           reg_cmp_value_low <= '0;
@@ -268,8 +327,10 @@ module m_vlsit_timer_dma #(
         else if (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd1))
           reg_cmp_value_low <= i_stream_wdata;
       end
+      // Record of three beats
       assign w_cmp_record_input = {reg_cmp_tag, i_stream_wdata, reg_cmp_value_low};
     end else begin : gen_cmp_record_32
+      // Record of two beats
       assign w_cmp_record_input = {reg_cmp_tag, i_stream_wdata};
     end
   endgenerate
@@ -308,10 +369,8 @@ module m_vlsit_timer_dma #(
                             (w_cmp_record_end & ~w_cmp_tag_valid) |
                             (w_cmp_stream_handshake & (reg_cmp_beat_index == 2'd3));
 
-  // Stream response data: metadata, low value word, then high value word for 64-bit records.
   // Stream beats are refused while either group is clearing.
-  always_comb begin : p_com_stream_read
-    w_stream_read_data = '0;
+  always_comb begin : p_com_stream_rsp
     w_stream_error = 1'b0;
     w_stream_ready = 1'b0;
     case (1'b1)
@@ -330,8 +389,8 @@ module m_vlsit_timer_dma #(
         w_stream_ready = 1'b1;
         w_stream_error = 1'b1;
       end
-      // A read that arrives while the reserved records are copied waits for at most four clocks.
-      (w_cap_stream_access & ~i_stream_write & reg_cap_copying): begin
+      // A read that arrives while the reserved records are copied waits for at most five clocks.
+      (w_cap_stream_access & ~i_stream_write & w_cap_rd_wait): begin
         w_stream_ready = 1'b0;
       end
       w_cap_stream_access: begin
@@ -340,15 +399,9 @@ module m_vlsit_timer_dma #(
             (reg_cap_record_index >= reg_cap_expected)) begin
           w_stream_error = 1'b1;
         end else begin
-          case (reg_cap_beat_index)
-            2'd0: w_stream_read_data = reg_cap_reserved[reg_cap_record_index[1:0]][PARA_COUNTER_WIDTH+31:PARA_COUNTER_WIDTH];
-            2'd1: w_stream_read_data = reg_cap_reserved[reg_cap_record_index[1:0]][31:0];
-            2'd2: w_stream_read_data = (PARA_COUNTER_WIDTH == 64) ?
-                                         reg_cap_reserved[reg_cap_record_index[1:0]][63:32] : 32'd0;
-            default: w_stream_error = 1'b1;
-          endcase
-          if ((PARA_COUNTER_WIDTH == 32) & (reg_cap_beat_index == 2'd2))
-            w_stream_error = 1'b1;
+          // The third beat exists only with a 64-bit value; a fourth one never exists.
+          w_stream_error = (reg_cap_beat_index == 2'd3) |
+                           ((PARA_COUNTER_WIDTH == 32) & (reg_cap_beat_index == 2'd2));
         end
       end
       w_cmp_stream_access: begin
@@ -362,16 +415,17 @@ module m_vlsit_timer_dma #(
       end
     endcase
   end
+  // Answer to the stream beat
   assign o_stream_ready = w_stream_ready;
-  assign o_stream_rdata = w_stream_read_data;
   assign o_stream_error = w_stream_error;
   // Accepted beats. Each group uses only its own conditions, so the state of one group does not
   // pass through the response logic of the other. They equal: ready and no error.
   assign w_cap_stream_handshake = w_cap_stream_access & ~i_stream_write &
-                                  ~w_cap_clr_busy & ~w_cmp_clr_busy & ~reg_cap_copying &
+                                  ~w_cap_clr_busy & ~w_cmp_clr_busy & ~w_cap_rd_wait &
                                   reg_cap_filled & (reg_cap_record_index < reg_cap_expected) &
                                   ((reg_cap_beat_index <= 2'd1) |
                                    ((PARA_COUNTER_WIDTH == 64) & (reg_cap_beat_index == 2'd2)));
+  // Accepted compare/update beat
   assign w_cmp_stream_handshake = w_cmp_stream_access & i_stream_write & (i_stream_wstrb == 4'hf) &
                                   ~w_cap_clr_busy & ~w_cmp_clr_busy &
                                   reg_cmp_active & w_compare_stream_room;
@@ -524,12 +578,6 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // Reserved capture records need no reset: they are read only after they are written.
-  always_ff @(posedge i_clk_timer) begin : p_ff_cap_reserved
-    if (w_cap_copy)
-      reg_cap_reserved[reg_cap_fill_count[1:0]] <= i_cap_head;
-  end
-
   // Protocol error: ack before the burst is complete, or ack with no request.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cap_err
     if (!i_rst_n_timer)
@@ -644,19 +692,6 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // Valid records wait in the staging area until the whole burst commits.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_stage
-    if (!i_rst_n_timer) begin
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-        reg_cmp_stage[reg_loop_index[1:0]] <= '0;
-    end else if (w_cmp_clear) begin
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-        reg_cmp_stage[reg_loop_index[1:0]] <= '0;
-    end else if (w_cmp_record_end & w_cmp_tag_valid) begin
-      reg_cmp_stage[reg_cmp_received[1:0]] <= w_cmp_record_input;
-    end
-  end
-
   // The committed batch is held until the next update event applies it.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_batch
     if (!i_rst_n_timer) begin
@@ -693,11 +728,11 @@ module m_vlsit_timer_dma #(
     w_upd_prescale_zero = 1'b1;
     for (int w_upd_loop = 0; w_upd_loop < 4; w_upd_loop = w_upd_loop + 1) begin
       if (w_upd_loop < reg_cmp_expected) begin
-        if (reg_cmp_stage[w_upd_loop[1:0]][PARA_COUNTER_WIDTH+3 +: 2] == 2'b01) begin
+        if (i_cmp_stage_kind[w_upd_loop[1:0]] == 2'b01) begin
           w_upd_period_sel  = 1'b1;
           w_upd_period_zero = reg_cmp_stage_zero[w_upd_loop[1:0]];
         end
-        if (reg_cmp_stage[w_upd_loop[1:0]][PARA_COUNTER_WIDTH+3 +: 2] == 2'b10) begin
+        if (i_cmp_stage_kind[w_upd_loop[1:0]] == 2'b10) begin
           w_upd_prescale_sel  = 1'b1;
           w_upd_prescale_zero = reg_cmp_stage_zero[w_upd_loop[1:0]];
         end
@@ -726,21 +761,6 @@ module m_vlsit_timer_dma #(
     end
   end
 
-  // Batch data is copied from the staging area for the configured number of records.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_batch_data
-    if (!i_rst_n_timer) begin
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-        reg_cmp_batch[reg_loop_index[1:0]] <= '0;
-    end else if (w_cmp_clear) begin
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-        reg_cmp_batch[reg_loop_index[1:0]] <= '0;
-    end else if (w_cmp_commit) begin
-      for (int reg_loop_index = 0; reg_loop_index < 4; reg_loop_index = reg_loop_index + 1)
-        if (reg_loop_index < reg_cmp_expected)
-          reg_cmp_batch[reg_loop_index[1:0]] <= reg_cmp_stage[reg_loop_index[1:0]];
-    end
-  end
-
   // Protocol error: ack before the burst is complete, ack with an invalid record, or ack with
   // no request. An invalid record is only marked when it is written and reported here once.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_cmp_err
@@ -752,6 +772,7 @@ module m_vlsit_timer_dma #(
          ((reg_fsm_cmp_current_state == ENUM_ST_DMA_IDLE) & w_cmp_ack_spurious));
   end
 
+  // One error event for both groups
   assign o_dma_error_event = reg_cap_error_event | reg_cmp_error_event;
 
 endmodule

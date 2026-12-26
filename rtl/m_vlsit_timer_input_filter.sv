@@ -3,10 +3,11 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-11-03
- * Description  : Synchronizes one asynchronous capture input and accepts a new level after the
- *                configured number of equal timer-clock samples at the selected sample interval.
- *                Implements REQ-CAP-001..003, DEC-012 and DEC-037.
+ * Date         : 2026-12-26
+ * Description  : Digital filter of one synchronized capture input: a sample divider, a counter
+ *                of equal samples and one-cycle edge events. The synchronizer is outside, in
+ *                m_vlsit_timer_pin_sync, because a lockstep region contains no synchronizer
+ *                (REQ-SAFE-002).
  */
 `timescale 1ns/1ps
 
@@ -15,8 +16,8 @@ module m_vlsit_timer_input_filter (
   input  wire        i_clk_timer,
   input  wire        i_rst_n_timer,
 
-  // Asynchronous pin and filter configuration
-  input  wire        i_capture_async,
+  // Synchronized pin level and filter configuration
+  input  wire        i_capture_sync,
   input  wire  [2:0] i_sample_div,
   input  wire  [3:0] i_sample_n,
 
@@ -27,7 +28,6 @@ module m_vlsit_timer_input_filter (
 );
 
   // Internal signal declarations
-  logic       w_capture_sync;
   logic [5:0] reg_sample_count;
   logic [4:0] reg_equal_count;
   logic       reg_candidate;
@@ -36,17 +36,6 @@ module m_vlsit_timer_input_filter (
   logic       reg_falling;
   logic       w_sample_tick;
   logic [5:0] w_sample_period;
-
-  // Synchronizer: keep the asynchronous pin outside the timer-core logic until two stages pass.
-  m_vlsit_afifo_cell_sync #(
-    .PARA_AFIFO_CELL_RST_VAL (32'd0),
-    .PARA_AFIFO_CELL_TYPE    (32'd1)
-  ) u_capture_sync (
-    .i_clk_dst   (i_clk_timer),
-    .i_rst_n_dst (i_rst_n_timer),
-    .i_d         (i_capture_async),
-    .o_q         (w_capture_sync)
-  );
 
   // Select the programmed sample interval in timer-clock cycles.
   always_comb begin : p_com_sample_period
@@ -83,19 +72,19 @@ module m_vlsit_timer_input_filter (
         reg_sample_count <= reg_sample_count + 1'b1;
 
       if (w_sample_tick) begin
-        casez ({(w_capture_sync == reg_filtered), (w_capture_sync != reg_candidate),
+        casez ({(i_capture_sync == reg_filtered), (i_capture_sync != reg_candidate),
                 (reg_equal_count >= {1'b0, i_sample_n})})
           3'b1??: begin
             reg_candidate   <= reg_filtered;
             reg_equal_count <= '0;
           end
           3'b01?: begin
-            reg_candidate <= w_capture_sync;
+            reg_candidate <= i_capture_sync;
             if (i_sample_n == 4'd0) begin
-              reg_filtered    <= w_capture_sync;
+              reg_filtered    <= i_capture_sync;
               reg_equal_count <= '0;
-              reg_rising      <= w_capture_sync;
-              reg_falling     <= ~w_capture_sync;
+              reg_rising      <= i_capture_sync;
+              reg_falling     <= ~i_capture_sync;
             end else begin
               reg_equal_count <= 5'd1;
             end

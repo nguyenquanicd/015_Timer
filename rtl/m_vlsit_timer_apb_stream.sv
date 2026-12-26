@@ -3,9 +3,11 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-11-03
- * Description  : APB stream-beat bridge. PARA_ASYNC selects either a direct same-clock operation
- *                or a bundled-data request/acknowledge toggle crossing to the timer domain.
+ * Date         : 2026-12-26
+ * Description  : APB bridge of the capture and compare/update stream ports. It holds the APB
+ *                access with wait states until the Timer clock domain finishes the beat. The
+ *                synchronizers exist only with PARA_ASYNC 1; the lockstep copy (SM-04) is built
+ *                with PARA_ASYNC 0 and has none.
  */
 `timescale 1ns/1ps
 
@@ -15,7 +17,9 @@ module m_vlsit_timer_apb_stream #(
   // Parameter unit: none
   parameter logic [31:0] PARA_ASYNC = 32'd0,
   localparam logic [31:0] LPARA_ADDR_W = 32'd16,
-  localparam logic [31:0] LPARA_DATA_W = 32'd32
+  localparam logic [31:0] LPARA_DATA_W = 32'd32,
+  localparam logic [31:0] LPARA_ADDR_CAPTURE_STREAM = 32'h0200,
+  localparam logic [31:0] LPARA_ADDR_COMPARE_STREAM = 32'h0204
 ) (
   // APB-side request and response
   input  wire                     i_clk_apb,
@@ -27,6 +31,7 @@ module m_vlsit_timer_apb_stream #(
   input  wire  [LPARA_DATA_W-1:0] i_pwdata_apb,
   input  wire  [3:0]              i_pstrb_apb,
   input  wire                     i_stream_sel_apb,
+  input  wire                     i_payload_load_apb,
   output logic                    o_pready_apb,
   output logic [LPARA_DATA_W-1:0] o_prdata_apb,
   output logic                    o_pslverr_apb,
@@ -37,6 +42,8 @@ module m_vlsit_timer_apb_stream #(
   output logic                    o_req_timer,
   output logic                    o_write_timer,
   output logic [LPARA_ADDR_W-1:0] o_addr_timer,
+  output logic                    o_cap_sel_timer,
+  output logic                    o_cmp_sel_timer,
   output logic [LPARA_DATA_W-1:0] o_wdata_timer,
   output logic [3:0]              o_wstrb_timer,
   input  wire                     i_ready_timer,
@@ -44,110 +51,130 @@ module m_vlsit_timer_apb_stream #(
   input  wire                     i_error_timer
 );
 
-  // Timer-side synchronizer and handshake state
-  logic w_req_toggle_timer_sync;
-  logic w_ack_toggle_apb_sync;
-  logic reg_ack_toggle_timer;
-  logic reg_timer_req_seen;
-  logic [LPARA_DATA_W:0] reg_response_timer;
-  logic w_timer_req_pending;
-
-  // APB-side payload and response state
+  // APB-side request state
   logic [LPARA_ADDR_W+LPARA_DATA_W+4:0] reg_payload_apb;
-  logic reg_req_toggle_apb;
-  logic reg_apb_pending;
-  logic reg_sync_req;
-  logic w_apb_setup;
+  logic reg_cap_sel_apb;
+  logic reg_cmp_sel_apb;
   logic w_apb_access;
-  logic w_apb_launch;
-  logic w_async_apb_done;
-  logic w_stream_ready_timer;
 
-  // The payload is frozen from request launch until the matching response toggle returns.
+  // Access phase of a stream transfer
   assign w_apb_access = i_stream_sel_apb & i_psel_apb & i_penable_apb;
-  assign w_apb_setup  = i_stream_sel_apb & i_psel_apb & ~i_penable_apb;
-  assign w_apb_launch = w_apb_access & (PARA_ASYNC == 32'd1) & ~reg_apb_pending;
-  assign w_async_apb_done = reg_apb_pending & (w_ack_toggle_apb_sync == reg_req_toggle_apb);
-  assign w_timer_req_pending = (w_req_toggle_timer_sync != reg_timer_req_seen);
-  assign w_stream_ready_timer = i_ready_timer;
 
-  // The payload comes from flops in both modes, so no APB pin reaches the DMA logic directly.
-  assign o_write_timer = reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+4];
-  assign o_addr_timer  = reg_payload_apb[LPARA_DATA_W+LPARA_ADDR_W+3:LPARA_DATA_W+4];
-  assign o_wdata_timer = reg_payload_apb[LPARA_DATA_W+3:4];
-  assign o_wstrb_timer = reg_payload_apb[3:0];
-
-  // In same-clock mode the APB SETUP phase loads the payload, so the request is active in the
-  // ACCESS phase without an added wait state. In asynchronous mode the
-  // request remains asserted until the timer side accepts and acknowledges the bundled payload.
-  assign o_req_timer = (PARA_ASYNC == 32'd1) ? w_timer_req_pending : reg_sync_req;
-  assign o_pready_apb = (PARA_ASYNC == 32'd1) ? w_async_apb_done :
-                        (reg_sync_req & w_stream_ready_timer);
-
-  // The timer side holds {data, error} from its acknowledge toggle until the next request, so the
-  // response is stable when the synchronized toggle arrives and belongs to the same beat.
-  assign o_prdata_apb = (PARA_ASYNC == 32'd1) ? reg_response_timer[LPARA_DATA_W:1] : i_rdata_timer;
-  assign o_pslverr_apb = (PARA_ASYNC == 32'd1) ? reg_response_timer[0] : i_error_timer;
-
-  // Synchronize only the handshake toggles; bundled data remains stable until acknowledgement.
-  m_vlsit_afifo_cell_sync #(
-    .PARA_AFIFO_CELL_RST_VAL (32'd0),
-    .PARA_AFIFO_CELL_TYPE    (32'd1)
-  ) u_req_toggle_sync (
-    .i_clk_dst   (i_clk_timer),
-    .i_rst_n_dst (i_rst_n_timer),
-    .i_d         (reg_req_toggle_apb),
-    .o_q         (w_req_toggle_timer_sync)
-  );
-
-  m_vlsit_afifo_cell_sync #(
-    .PARA_AFIFO_CELL_RST_VAL (32'd0),
-    .PARA_AFIFO_CELL_TYPE    (32'd1)
-  ) u_ack_toggle_sync (
-    .i_clk_dst   (i_clk_apb),
-    .i_rst_n_dst (i_rst_n_apb),
-    .i_d         (reg_ack_toggle_timer),
-    .o_q         (w_ack_toggle_apb_sync)
-  );
-
-  // APB launches exactly one stable payload for each stream ACCESS phase.
-  always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_apb_stream
-    if (!i_rst_n_apb) begin
+  // The SETUP phase loads the payload in both modes, so no APB pin reaches the DMA logic directly.
+  // It is stable until the access ends.
+  always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_payload
+    if (!i_rst_n_apb)
       reg_payload_apb <= '0;
-      reg_req_toggle_apb <= 1'b0;
-      reg_apb_pending <= 1'b0;
-      reg_sync_req <= 1'b0;
-    end else begin
-      // Same-clock request: set in the SETUP phase, held until the Timer core accepts it.
-      if ((PARA_ASYNC != 32'd1) & w_apb_setup)
-        reg_sync_req <= 1'b1;
-      else if (w_stream_ready_timer)
-        reg_sync_req <= 1'b0;
+    else if (i_payload_load_apb)
+      reg_payload_apb <= {i_pwrite_apb, i_paddr_apb, i_pwdata_apb, i_pstrb_apb};
+  end
+  // The address is decoded before the flops, so the DMA logic starts from one bit for each port.
+  always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_port_sel
+    if (!i_rst_n_apb) begin
+      reg_cap_sel_apb <= 1'b0;
+      reg_cmp_sel_apb <= 1'b0;
+    end else if (i_payload_load_apb) begin
+      reg_cap_sel_apb <= (i_paddr_apb == LPARA_ADDR_CAPTURE_STREAM[15:0]);
+      reg_cmp_sel_apb <= (i_paddr_apb == LPARA_ADDR_COMPARE_STREAM[15:0]);
+    end
+  end
+  // Port selection, stable like the payload
+  assign o_cap_sel_timer = reg_cap_sel_apb;
+  assign o_cmp_sel_timer = reg_cmp_sel_apb;
+  // Stored request, stable until the answer
+  assign {o_write_timer, o_addr_timer, o_wdata_timer, o_wstrb_timer} = reg_payload_apb;
 
-      if (w_apb_setup)
-        reg_payload_apb <= {i_pwrite_apb, i_paddr_apb, i_pwdata_apb, i_pstrb_apb};
+  generate
+    if (PARA_ASYNC == 32'd1) begin : gen_async
+      // Toggle handshake between the two clocks
+      logic w_req_toggle_timer_sync;
+      logic w_ack_toggle_apb_sync;
+      logic reg_ack_toggle_timer;
+      logic reg_timer_req_seen;
+      logic [LPARA_DATA_W:0] reg_response_timer;
+      logic w_timer_req_pending;
+      logic reg_req_toggle_apb;
+      logic reg_apb_pending;
+      logic w_apb_launch;
 
-      if (w_apb_launch) begin
-        reg_req_toggle_apb <= ~reg_req_toggle_apb;
-        reg_apb_pending <= 1'b1;
-      end else if (!w_apb_access) begin
-        reg_apb_pending <= 1'b0;
+      // The request stays asserted until the timer side accepts and acknowledges the payload.
+      assign w_apb_launch        = w_apb_access & ~reg_apb_pending;
+      assign w_timer_req_pending = (w_req_toggle_timer_sync != reg_timer_req_seen);
+      assign o_req_timer         = w_timer_req_pending;
+      assign o_pready_apb        = reg_apb_pending & (w_ack_toggle_apb_sync == reg_req_toggle_apb);
+
+      // The timer side holds {data, error} from its acknowledge toggle until the next request, so
+      // the response is stable when the synchronized toggle arrives and belongs to the same beat.
+      assign o_prdata_apb  = reg_response_timer[LPARA_DATA_W:1];
+      assign o_pslverr_apb = reg_response_timer[0];
+
+      // Only the handshake toggles are synchronized.
+      m_vlsit_afifo_cell_sync #(
+        .PARA_AFIFO_CELL_RST_VAL (32'd0),
+        .PARA_AFIFO_CELL_TYPE    (32'd1)
+      ) u_req_toggle_sync (
+        .i_clk_dst   (i_clk_timer),
+        .i_rst_n_dst (i_rst_n_timer),
+        .i_d         (reg_req_toggle_apb),
+        .o_q         (w_req_toggle_timer_sync)
+      );
+      m_vlsit_afifo_cell_sync #(
+        .PARA_AFIFO_CELL_RST_VAL (32'd0),
+        .PARA_AFIFO_CELL_TYPE    (32'd1)
+      ) u_ack_toggle_sync (
+        .i_clk_dst   (i_clk_apb),
+        .i_rst_n_dst (i_rst_n_apb),
+        .i_d         (reg_ack_toggle_timer),
+        .o_q         (w_ack_toggle_apb_sync)
+      );
+
+      // APB launches exactly one stable payload for each stream ACCESS phase.
+      always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_apb_stream
+        if (!i_rst_n_apb) begin
+          reg_req_toggle_apb <= 1'b0;
+          reg_apb_pending    <= 1'b0;
+        end else begin
+          reg_req_toggle_apb <= reg_req_toggle_apb ^ w_apb_launch;
+          reg_apb_pending    <= w_apb_access;
+        end
       end
-    end
-  end
 
-  // The Timer core performs the stream operation once and returns its response with the ack toggle.
-  // In same-clock mode the request toggle never changes, so no request is pending here.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_timer_stream
-    if (!i_rst_n_timer) begin
-      reg_timer_req_seen <= 1'b0;
-      reg_ack_toggle_timer <= 1'b0;
-      reg_response_timer <= '0;
-    end else if (w_timer_req_pending & w_stream_ready_timer) begin
-      reg_timer_req_seen <= w_req_toggle_timer_sync;
-      reg_response_timer <= {i_rdata_timer, i_error_timer};
-      reg_ack_toggle_timer <= w_req_toggle_timer_sync;
+      // The Timer core performs the operation once and returns its response with the toggle.
+      always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_timer_stream
+        if (!i_rst_n_timer) begin
+          reg_timer_req_seen   <= 1'b0;
+          reg_ack_toggle_timer <= 1'b0;
+          reg_response_timer   <= '0;
+        end else if (w_timer_req_pending & i_ready_timer) begin
+          reg_timer_req_seen   <= w_req_toggle_timer_sync;
+          reg_ack_toggle_timer <= w_req_toggle_timer_sync;
+          reg_response_timer   <= {i_rdata_timer, i_error_timer};
+        end
+      end
+    end else begin : gen_sync
+      // Same clock: the SETUP phase starts the request, so it is active in the ACCESS phase without
+      // an added wait state. It stays until the Timer core accepts it.
+      logic reg_sync_req;
+      logic w_apb_setup;
+      logic w_unused_clock_reset;
+      // SETUP phase of a stream access
+      assign w_apb_setup = i_stream_sel_apb & i_psel_apb & ~i_penable_apb;
+      // Request flop of the same-clock path
+      always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_sync_req
+        if (!i_rst_n_apb)
+          reg_sync_req <= 1'b0;
+        else if (w_apb_setup)
+          reg_sync_req <= 1'b1;
+        else if (i_ready_timer)
+          reg_sync_req <= 1'b0;
+      end
+      // Outputs of the same-clock path
+      assign o_req_timer   = reg_sync_req;
+      assign o_pready_apb  = reg_sync_req & i_ready_timer;
+      assign o_prdata_apb  = i_rdata_timer;
+      assign o_pslverr_apb = i_error_timer;
+      assign w_unused_clock_reset = i_clk_timer & i_rst_n_timer & w_apb_access;
     end
-  end
+  endgenerate
 
 endmodule

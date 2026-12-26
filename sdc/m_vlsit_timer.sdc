@@ -1,7 +1,7 @@
 # Project      : Timer IP
 # Author       : Nguyen Quan (user)
 # Date         : 2026-12-24
-# Description  : Constraint template of m_vlsit_timer (specification v0.22).
+# Description  : Constraint template of m_vlsit_timer (specification v0.23).
 #
 # The clock target is 600 MHz. Times are in ns. Set TIMER_ASYNC before you source this file;
 # set the other variables only to change their defaults.
@@ -31,12 +31,14 @@ if {$TIMER_ASYNC} {
 }
 
 # ---------------------------------------------------------------- interfaces
-set apb_in  [get_ports {i_psel_apb i_penable_apb i_pwrite_apb i_paddr_apb[*] i_pwdata_apb[*] i_pstrb_apb[*] i_pprot_apb[*]}]
-set apb_out [get_ports {o_pready_apb o_prdata_apb[*] o_pslverr_apb}]
+set apb_in  [get_ports {i_psel_apb i_penable_apb i_pwrite_apb i_paddr_apb[*] i_pwdata_apb[*] i_pstrb_apb[*] i_pprot_apb[*] i_apb_a_code[*] i_apb_w_code[*]}]
+set apb_out [get_ports {o_pready_apb o_prdata_apb[*] o_pslverr_apb o_apb_r_code[*]}]
 set_input_delay  [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_in
 set_output_delay [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_out
 set_input_delay  [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {i_dma_cap_ack i_dma_cmp_ack}]
-set_output_delay [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {o_dma_cap_req o_dma_cmp_req o_irq_timer o_timer_ch[*]}]
+set_output_delay [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {o_dma_cap_req o_dma_cmp_req o_irq_timer o_timer_ch[*] o_safety_alarm_p o_safety_alarm_n}]
+# Observation outputs for the clock and reset monitors of the SoC: no timing relation to the clocks.
+set_false_path -to [get_ports {o_clk_timer_mon o_rst_n_apb_mon o_rst_n_timer_mon}]
 
 # Asynchronous inputs: each one ends at a synchronizer cell.
 set_false_path -from [get_ports {i_capture_ch[*] i_dbg_halt i_rst_n_apb i_rst_n_timer}]

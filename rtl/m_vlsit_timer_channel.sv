@@ -3,9 +3,10 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-11-03
- * Description  : One timer channel's capture qualification, compare/PWM output, timeout monitor,
- *                and non-retriggerable one-pulse engine. Implements DEC-020 and DEC-037.
+ * Date         : 2026-12-26
+ * Description  : One timer channel: capture qualification, compare output, PWM, timeout, and
+ *                one-pulse operation over the shared counter. The output is the level that the
+ *                pin flop loads at the next clock.
  */
 `timescale 1ns/1ps
 
@@ -63,7 +64,7 @@ module m_vlsit_timer_channel #(
   output logic                          o_timeout_event,
   output logic                          o_opm_busy,
   output logic                          o_opm_armed,
-  output logic                          o_timer_out
+  output logic                          o_timer_nxt
 );
 
   // One-pulse state encoding: idle, trigger-to-output delay, and active output pulse.
@@ -107,7 +108,6 @@ module m_vlsit_timer_channel #(
   logic w_out_pwm_off;
   logic w_wave_output;
   logic w_timer_out;
-  logic reg_timer_out;
 
   // Select configured capture and trigger edges.
   always_comb begin : p_com_edges
@@ -139,6 +139,7 @@ module m_vlsit_timer_channel #(
   assign o_compare_event  = i_timer_enable & i_timer_tick &
                             ((i_mode == LPARA_MODE_CMP[2:0]) | (i_mode == LPARA_MODE_PWM[2:0])) &
                             (i_count == i_compare);
+  // One-pulse trigger: accepted only when armed and idle
   assign w_opm_mode_on = i_timer_enable & (i_mode == LPARA_MODE_OPM[2:0]);
   assign w_opm_accept = w_opm_mode_on &
                         reg_opm_active_mode & (reg_fsm_opm_current_state == ENUM_ST_IDLE) &
@@ -160,6 +161,7 @@ module m_vlsit_timer_channel #(
     .i_target (reg_timeout_active_value),
     .o_match  (w_timeout_match)
   );
+  // End of the delay and of the pulse; a value of 0 ends at once
   assign w_delay_done = (reg_opm_active_delay == '0) | w_delay_match;
   assign w_width_done = (reg_opm_active_width == '0) | w_width_match;
   // Rearm sources: the end of a pulse in automatic mode, or a software command while idle.
@@ -168,10 +170,12 @@ module m_vlsit_timer_channel #(
   // A software rearm needs a rising edge of the command.
   assign w_opm_sw_rearm   = i_opm_sw_rearm_en & i_opm_rearm_cmd & ~reg_rearm_cmd_prev &
                             (reg_fsm_opm_current_state == ENUM_ST_IDLE);
+  // One-pulse state for the status register
   assign o_opm_busy   = (reg_fsm_opm_current_state != ENUM_ST_IDLE);
   // Armed reports that a trigger can be accepted now.
   assign o_opm_armed  = reg_opm_armed & reg_opm_active_mode & i_timer_enable &
                         (i_mode == LPARA_MODE_OPM[2:0]) & (reg_fsm_opm_current_state == ENUM_ST_IDLE);
+  // Capture timeout output
   assign o_timeout_event = reg_timeout_event;
 
   // One-pulse next-state logic: a busy trigger is ignored, only an idle channel accepts one, and
@@ -345,13 +349,7 @@ module m_vlsit_timer_channel #(
     w_timer_out   = w_pwm_active ? w_out_pwm_on : w_out_pwm_off;
   end
 
-  // The pin comes from a flop, so comparator switching cannot reach it.
-  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_timer_out
-    if (!i_rst_n_timer)
-      reg_timer_out <= 1'b0;
-    else
-      reg_timer_out <= w_timer_out;
-  end
-  assign o_timer_out = reg_timer_out;
+  // The pin flop is outside, in m_vlsit_timer_safe_out, behind the safe level selection.
+  assign o_timer_nxt = w_timer_out;
 
 endmodule

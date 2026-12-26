@@ -29,7 +29,7 @@ BUILD    ?= build
 help:
 	@echo "make lint    - Verilator lint of $(FLIST)"
 	@echo "make rule    - VLSIT RTL rule check (v2)"
-	@echo "make verify  - top-level tests in six configurations (iverilog)"
+	@echo "make verify  - top-level tests in eleven configurations (iverilog)"
 	@echo "make dma     - DMA block test, 32-bit records (iverilog)"
 
 lint:
@@ -43,5 +43,5 @@ verify:
 
 dma:
 	@mkdir -p $(BUILD)
-	cd rtl && $(IVERILOG) -g2012 -s $(TB_TOP) -o $(abspath $(BUILD))/dma.vvp m_vlsit_timer_dma.sv $(TB_SRCS)
+	cd rtl && $(IVERILOG) -g2012 -s $(TB_TOP) -o $(abspath $(BUILD))/dma.vvp m_vlsit_timer_dma.sv m_vlsit_timer_rec_mem.sv m_vlsit_timer_rec_path.sv ../../002_SyncFIFO/rtl/m_vlsit_sfifo_mem.sv $(TB_SRCS)
 	$(VVP) -n $(BUILD)/dma.vvp
