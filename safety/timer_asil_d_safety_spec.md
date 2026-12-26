@@ -2,12 +2,12 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.2 / 2026-12-26 |
+| Version / date | 0.3 / 2026-12-26 |
 | Target | ASIL D |
-| Source specification | VLSIT_TIMER_HDS.md 0.22 and RTL of 015_Timer commit a0bef15 |
+| Source specification | VLSIT_TIMER_HDS.md 0.23 and RTL of 015_Timer commit a0bef15 |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-3 ASIL D set |
-| Result | PASS (estimate), score 95.4 |
+| Result | PASS (estimate), score 95.2 |
 | Credited mechanisms at integration | SM-09, SM-10, SM-11 |
 | Evidence level | ESTIMATE |
 | Diagrams | timer_asil_d_safety.drawio |
@@ -22,17 +22,19 @@
 | Cấu hình | Nội dung | ASIL B | ASIL D |
 |---|---|---|---|
 | CFG-0 | RTL hiện tại | không đạt | không đạt |
-| CFG-2 | bộ ASIL B cũ, không có SM-06, chỉ để so sánh | không đạt: SPFM lỗi vĩnh viễn 89,5 %, cần 90 % | không đạt |
-| CFG-2A | **bộ ASIL B đã chọn**, có SM-06 | đạt: 93,5 % | không đạt |
+| CFG-2 | bộ ASIL B cũ, không có SM-06, chỉ để so sánh | đạt: 91,2 % (bản 0.2: 89,5 %, không đạt); đếm chặt 83,2 % | không đạt |
+| CFG-2A | **bộ ASIL B đã chọn**, có SM-06 | đạt: 95,1 % | không đạt |
 | CFG-3 | bộ ASIL D đã duyệt | đạt | đạt: 99,5 % |
 
 Báo cáo này xét mục tiêu ASIL D, tức `PARA_ASIL_TARGET` = 2, cấu hình CFG-3.
 
-**Vì sao thêm SM-06 vào bộ ASIL B:** bộ cũ không bảo vệ đường đọc APB. SM-06 (mã EDC trên APB) che đường này và các thanh ghi địa chỉ, dữ liệu; diện tích tăng khoảng 1 % (REC-11). Bộ giải mã ghi và cờ của FIFO vẫn chưa có cơ chế ở mức ASIL B.
+**Thay đổi chính của bản 0.3 (REC-12):** mã của thanh ghi chứa cả địa chỉ, nên một từ dữ liệu bị ghi nhầm thanh ghi sẽ bị phát hiện. Lần ghi bị mất chưa được tính là phát hiện.
+
+**SM-06 trong bộ ASIL B:** sau REC-12, cấu hình không có SM-06 cũng vượt ngưỡng theo cách đếm chuẩn, nhưng theo cách đếm chặt chỉ đạt 83,2 %. SM-06 được giữ lại để có biên an toàn và để bảo vệ đường đọc APB.
 
 **Việc bắt buộc của người tích hợp SoC:** bộ giám sát clock (SM-09), bộ giám sát reset (SM-10) và LBIST khi khởi động (SM-11) **nằm ngoài IP** nhưng được tính vào điểm. SoC phải tự làm theo mục 2. Cột `Element alone` cho kết quả khi thiếu chúng.
 
-**Bus manager phải tạo và kiểm tra mã của SM-06 (AOU-13), ở cả ASIL B và ASIL D.** Nếu không kiểm tra dữ liệu đọc, SPFM còn 89,8 % (ASIL B) và 96,3 % (ASIL D): **cả hai đều không đạt**. Cột `Element alone` không thể hiện điều này.
+**Bus manager phải tạo và kiểm tra mã của SM-06 (AOU-13), ở cả ASIL B và ASIL D.** Nếu không kiểm tra dữ liệu đọc, SPFM của ASIL D còn 96,4 %: **không đạt**. ASIL B còn 91,4 %, vẫn đạt theo cách đếm chuẩn, nhưng chỉ 83,2 % theo cách đếm chặt. Cột `Element alone` không thể hiện điều này.
 
 **Lockstep:** có hai vùng, cùng một miền clock và không có bộ đồng bộ bên trong. Bản phụ chạy trễ 2 chu kỳ. Đường chức năng không bị trễ.
 
@@ -41,15 +43,15 @@ Báo cáo này xét mục tiêu ASIL D, tức `PARA_ASIL_TARGET` = 2, cấu hìn
 **Rủi ro chính:**
 
 1. Tỉ lệ lỗi là số giữ chỗ; độ bao phủ lấy từ tài liệu và lập luận. Cần dữ liệu của nhà máy và tiêm lỗi thật.
-2. Nếu chỉ tính logic chức năng đang dùng, SPFM lỗi vĩnh viễn của CFG-2A là 87,7 % (ngưỡng 90 %) và của CFG-3 là 98,9 % (ngưỡng 99 %): cả hai đều dưới ngưỡng (mục 8).
-3. Các cơ chế SM-01 đến SM-08 và tham số `PARA_ASIL_TARGET` chưa có trong RTL.
-4. Diện tích tăng khoảng 44 % (ASIL B) và 65 % (ASIL D) so với toàn bộ RTL, hoặc 59 % và 89 % nếu chỉ so với phần logic đang dùng.
+2. Nếu chỉ tính logic chức năng đang dùng, SPFM lỗi vĩnh viễn của CFG-2A là 90,4 % (ngưỡng 90 %), gần như không còn biên, và của CFG-3 là 98,96 %, dưới ngưỡng 99 % (mục 8).
+3. Các cơ chế SM-01 đến SM-08 và tham số `PARA_ASIL_TARGET` đã có trong đặc tả v0.23, nhưng chưa có trong RTL.
+4. Diện tích tăng khoảng 46 % (ASIL B) và 68 % (ASIL D) so với toàn bộ RTL, hoặc 63 % và 92 % nếu chỉ so với phần logic đang dùng.
 
 ## 1. Scope and element description
 
 The element is the Timer with 4 capture inputs, 4 outputs, a 32-bit counter and one clock (`PARA_ASYNC` 0). The whole Timer is safety relevant. Channels 4 to 7 do not exist in this configuration and are left out (OI-04).
 
-Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is a requirement of this document; the RTL does not contain it yet.
+Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is defined in specification v0.23; the RTL does not contain it yet.
 
 | Value | Set | Configuration here |
 |---|---|---|
@@ -57,12 +59,15 @@ Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration. It is
 | 1 | ASIL B set | CFG-2A |
 | 2 | ASIL D set | CFG-3 |
 
-The mechanisms, shares, coverages and sizes were fixed before the first score. CFG-2 was the first ASIL B set and missed the target. CFG-2A adds SM-06 to it, a design change that the user accepted.
+The mechanisms, shares and coverages were fixed before the first score. Later design changes that the user accepted are SM-06 in the ASIL B set (REC-11, version 0.2) and the register address in the code of SM-02 (REC-12, version 0.3).
 
-Changes from version 0.1:
+Changes from version 0.2:
 
-- CFG-2A replaces CFG-2 as the ASIL B set (REC-11). AOU-13 and TSR-10 are new.
-- The write decode of the registers has its own row (FM-129). Version 0.1 credited SM-06 there, but SM-06 checks before the decode. The same credit was removed for the APB dispatch. This lowers CFG-2A from 96.6 % to 93.5 %; CFG-2 and CFG-3 keep their results.
+- REC-12: a word in a wrong register is now found by SM-02 (FM-127). A lost write stays uncovered in CFG-2A (FM-128). The two cases get half of the old rate each, because a select stuck at 1 writes the wrong register and a select stuck at 0 loses the write. This split is an assumption (OI-09).
+- SM-02 uses a CRC-8 in place of a 7-bit Hamming code, so that the stored code can leave the IP as read code. Errors of up to 3 bits are still always found. One code flop more for each register.
+- `u_bus_edc` holds each request in its own flops and checks it there. These flops have new rows (FM-129, FM-130). The access registers of the CSR are now behind that check, so their credit moved from SM-06 to SM-02.
+- One DMA watchdog counter for each group, and larger sizes of `u_bus_edc` and `u_csr_edc`.
+- Result: CFG-2A 93.5 % to 95.1 %, CFG-3 unchanged at 99.5 %. CFG-2, kept for comparison, rises from 89.5 % to 91.2 % and now passes too.
 
 This file reports target ASIL D, value 2, configuration CFG-3.
 
@@ -110,15 +115,15 @@ This analysis describes the RTL below `m_vlsit_timer` (88 files, inventory `m_vl
 | LS1_CP | u_dcls_core copy | IP | second copy of the timing core and of the raw interrupt flags | 32962 | 2159 | 0 | yes |
 | LS1_DLY | u_dcls_core input delay | IP | delays every input of the copy by 2 cycles | 9480 | 1580 | 0 | yes |
 | LS1_CMP | u_dcls_core comparator | IP | delays the main outputs by 2 cycles and compares | 5120 | 640 | 0 | yes |
-| CFG_EDC | u_csr_edc | IP | 7 check bits for each register word, checked every cycle | 10200 | 440 | 0 | yes |
+| CFG_EDC | u_csr_edc | IP | CRC-8 over each register word and its address, checked every cycle | 12000 | 560 | 0 | yes |
 | REC_BIT | code bits of the records | BUF | 8 check bits next to each stored record | 2130 | 296 | 0 | yes |
 | REC_GEN | u_rec_crc_gen | BUF | makes the code at the capture and at the APB stream port | 1600 | 25 | 0 | yes |
 | REC_CHK | u_rec_crc_chk | BUF | checks the code at PRDATA and when a compare batch is applied | 1900 | 45 | 0 | yes |
 | LS2_CP | u_dcls_ctrl copy | IP | second copy of APB decode, FIFO control, arbiter, DMA control and stream bridge | 26954 | 399 | 0 | yes |
 | LS2_DLY | u_dcls_ctrl input delay | IP | delays every input of the copy by 2 cycles | 1560 | 260 | 0 | yes |
 | LS2_CMP | u_dcls_ctrl comparator | IP | delays the main outputs by 2 cycles and compares | 4480 | 560 | 0 | yes |
-| WDT | u_wdt | IP | limits the time of an APB access and of a DMA handshake | 900 | 80 | 0 | yes |
-| BUSEDC | u_bus_edc | IP | checks address and write data, sends the code of the read data | 1800 | 30 | 0 | yes |
+| WDT | u_wdt | IP | limits the time of an APB access and of a DMA handshake | 1300 | 105 | 0 | yes |
+| BUSEDC | u_bus_edc | IP | holds each request and checks its codes, sends the code of the read data | 3500 | 105 | 0 | yes |
 | SYNC2 | u_capture_sync_dup | IP | second synchronisers and compare with a 2-cycle tolerance | 500 | 40 | 0 | yes |
 | FAULT | u_fault | IP | latches the alarms, dual-rail output, observation outputs for clock and reset | 900 | 70 | 0 | yes |
 | ERRINJ | u_err_inj | IP | key, one-shot error injection for each checker, armed status | 650 | 60 | 0 | yes |
@@ -137,7 +142,7 @@ The result without them is only a little lower. That does not make them optional
 | Clock monitor (SM-09) | `i_clk_timer` and the clock observation output | stop and wrong frequency, independent reference clock, alarm within 1 ms | AOU-04, HSR-12 |
 | Reset monitor (SM-10) | both reset inputs and both synchronised resets | unexpected or missing reset, alarm within 1 ms | AOU-05, HSR-13 |
 | Start-up LBIST (SM-11) | scan ports of the IP | each power-up, before the first access | AOU-06, HSR-14 |
-| Codes in the APB manager and the DMA controller (SM-06) | address, write data and read data | make the codes, check each read word, report within 1 ms; **without the read check both targets fail** (section 8) | AOU-13, HSR-07 |
+| Codes in the APB manager and the DMA controller (SM-06) | address, write data and read data | make the codes, check each read word, report within 1 ms; **without the read check ASIL D fails, and ASIL B has no margin** (section 8) | AOU-13, HSR-07 |
 | Supply and temperature monitor | supply domain of the IP | not in the score, needed by the lockstep | AOU-07 |
 | Fault manager | both alarm rails, clock alarm, reset alarm | safe state within the FTTI | AOU-11 |
 
@@ -217,10 +222,10 @@ The result without them is only a little lower. That does not make them optional
 | HSR-01 | SM-01 and SM-04 shall feed the copy with inputs delayed by 2 cycles and compare it with main outputs delayed by 2 cycles. The functional outputs shall not be delayed. | D | TSR-01, TSR-04 | SM-01, SM-04 | fault injection and directed test |
 | HSR-02 | Synchronisers shall stay outside each lockstep. Both copies shall use the one synchronised value. The copy shall have its own reset synchroniser output, released 2 cycles later. | D | TSR-01, TSR-04 | SM-01, SM-04 | CDC and RDC check, review |
 | HSR-03 | SM-01 shall compare the timer pins behind u_safe_out, the capture timestamps, the PWM input results, the count read value, the raw interrupt flags and o_irq_timer. | D | TSR-01 | SM-01 | fault injection and directed test |
-| HSR-04 | SM-02 shall make the code from the write data before the register and check it behind the register outputs every cycle. | D | TSR-02 | SM-02 | fault injection and directed test |
+| HSR-04 | SM-02 shall make the code from the checked write data and the register address, and check it behind the register outputs every cycle. The check of each register shall use the fixed address of that register. | D | TSR-02 | SM-02 | fault injection and directed test |
 | HSR-05 | SM-03 shall make the code at the capture or at the APB stream port and check it at PRDATA or when the batch is applied. The sequence count shall be kept on both sides and not be sent. | D | TSR-03 | SM-03 | fault injection and directed test |
-| HSR-06 | SM-05 shall end an APB access or report a DMA handshake after a programmed limit of 5 ms at most. | D | TSR-05 | SM-05 | fault injection and directed test |
-| HSR-07 | SM-06 shall check address and write data behind the access registers. The read code shall come from the code stored with the register or record, not from PRDATA, and its selection shall be separate from the read mux (targets 1 and 2). | D | TSR-10 | SM-06 | fault injection and directed test |
+| HSR-06 | SM-05 shall end an APB access or report a DMA handshake after a programmed limit of 5 ms at most. Each DMA group shall have its own counter. | D | TSR-05 | SM-05 | fault injection and directed test |
+| HSR-07 | SM-06 shall hold address and write data in flops and check them there before the access reaches a register or a record. The read code shall come from the code stored with the register or record, not from PRDATA, and its selection shall be separate from the read mux (targets 1 and 2). | D | TSR-10 | SM-06 | fault injection and directed test |
 | HSR-08 | Each capture pin shall have two synchronisers. A difference longer than 2 cycles shall raise an alarm (target 2). | D | TSR-03, TSR-04 | SM-07 | fault injection and directed test |
 | HSR-09 | SM-08 shall latch each alarm, drive o_safety_alarm_p/n with opposite levels, and set each pin to its safe level within 10 cycles. | D | TSR-06 | SM-08 | fault injection and directed test |
 | HSR-10 | The safe level of each pin shall be a register with a code, separate from the idle level of the channel. | D | TSR-06 | SM-08, SM-02 | fault injection and directed test |
@@ -252,21 +257,21 @@ With `PARA_ASYNC` 1 the two clocks are different, and these lockstep regions are
 ### Start-up test by software
 
 1. Tell the SoC fault manager that a test starts, stop the timer and check that no alarm is active.
-2. Write the key, set one bit of `ERR_INJ`, and make the access that uses the checker.
+2. Write the key, set one bit of `tmr_err_inj.sel` with its `idx`, and make the access that uses the checker.
 3. Read the alarm status, both alarm rails and the pin levels within the sum of FDTI and FRTI.
 4. Clear the status, run a good access, and repeat for the next checker and each group of compared signals.
 5. Lock the injection again. A missing alarm means that the checker is lost.
 
-The register names are proposals; the CSR map does not contain them yet (OI-02). SM-09, SM-10 and SM-11 are external; see section 2.
+Section 18.4 of the specification gives the details for each checker. The registers are in CSR workbook v0.21, not yet in the RTL (OI-02). SM-09, SM-10 and SM-11 are external; see section 2.
 
 | ID | Name | Type | Principle | Alarm | DC RF | DC latent | FDTI + FRTI (ms) | FTTI (ms) | Coverage basis | Confidence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SM-01 | Core lockstep (DCLS) | hardware redundancy | Second copy of the timing core, all in i_clk_timer. Its inputs are 2 cycles late; the main outputs are delayed by 2 cycles only for the compare. The timer pins are compared behind u_safe_out. | alm_dcls_core, pins at safe level | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
-| SM-02 | Register EDC | information redundancy | Hamming code of 7 bits for each register word, made from the write data and checked every cycle. | alm_cfg_edc, pins at safe level | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
+| SM-02 | Register EDC | information redundancy | CRC-8 over each register word and its address, made from the checked request with a write selection of its own, and checked every cycle against the fixed address of the register. | alm_cfg_edc, pins at safe level | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
 | SM-03 | Record CRC with sequence | information redundancy | CRC-8 over each capture or compare record, its tag and a sequence count that both sides keep. Capture records are checked at PRDATA, compare records when they are applied. | alm_rec_crc, PSLVERR or batch refused | 99.00 % | 99.00 % | 5.01 | 10 | ISO 26262-5 Annex D, information redundancy: high; the count finds lost, repeated and swapped records; a detected fault latches an alarm, so it is not latent | literature |
 | SM-04 | Control lockstep (DCLS) | hardware redundancy | Second copy of the APB decode, FIFO control, arbiter, DMA control and stream bridge, all in i_clk_timer, with the same 2 cycle offset. Storage, read mux and synchronisers stay outside. | alm_dcls_ctrl, PSLVERR | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, hardware redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
 | SM-05 | APB and DMA watchdog | temporal monitoring | Ends an APB access and reports a DMA handshake that exceed a programmed time, 5 ms at most. | alm_wdt, PSLVERR | 90.00 % | 90.00 % | 5.1 | 10 | ISO 26262-5 Annex D, time monitoring: medium; a detected fault latches an alarm, so it is not latent | literature |
-| SM-06 | APB bus EDC | information redundancy | Codes on address, write data and read data. The write code is checked behind the access registers, so the write decode after them is not covered; the read code is taken from the source and checked by the bus manager (AOU-13). | alm_bus_edc, PSLVERR | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
+| SM-06 | APB bus EDC | information redundancy | Codes on address, write data and read data. Each request is held in flops and checked there, before the CSR or the stream port sees it; the write decode after them is not covered by SM-06. The read code is taken from the source and checked by the bus manager (AOU-13). | alm_bus_edc, PSLVERR | 99.00 % | 99.00 % | 0.011 | 10 | ISO 26262-5 Annex D, information redundancy: high; a detected fault latches an alarm, so it is not latent | literature |
 | SM-07 | Duplicate capture synchroniser | hardware redundancy | Second synchroniser on each capture pin. Levels that differ for more than 2 cycles raise an alarm. | alm_capture | 90.00 % | 90.00 % | 0.011 | 10 | ISO 26262-5 Annex D, hardware redundancy: high, taken as medium because a difference of up to 2 cycles is tolerated; a detected fault latches an alarm, so it is not latent | literature |
 | SM-08 | Alarm collector, safe outputs | self-test | Latches every alarm, drives a dual-rail output and the safe pin levels, and lets software inject one error into each checker at start-up. | o_safety_alarm_p/n, pins at safe level | 0.00 % | 90.00 % | 51 | n/a | one injection for each checker, alarm and pin | assumed |
 | SM-09 | External clock monitor (at integration, AOU-04) | monitoring (external) | EXTERNAL: built by the SoC integrator, not part of this IP. Checks i_clk_timer and the clock observation output of the IP for stop and frequency against an independent clock (AOU-04). | SoC clock alarm, not through the IP | 90.00 % | 90.00 % | 2 | 10 | ISO 26262-5 Annex D, clock monitoring: medium; a detected fault latches an alarm, so it is not latent | literature |
@@ -287,14 +292,14 @@ Software uses these controls on the real chip to prove that each mechanism still
 
 | ID | Mechanism | State | Scope | Software control | Injected error | Expected reaction | Return to normal | Guard against unintended use | Hardware, evidence or reason |
 |---|---|---|---|---|---|---|---|---|---|
-| SM-01 | Core lockstep (DCLS) | planned | detector | ERR_INJ.dcls_core with group select | inverts one comparator input of the chosen signal group | alm_dcls_core, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in the u_dcls_core comparator; controls in u_err_inj |
-| SM-02 | Register EDC | planned | detector | ERR_INJ.cfg_edc | inverts one code bit of the chosen register word at the check | alm_cfg_edc, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_csr_edc; controls in u_err_inj |
-| SM-03 | Record CRC with sequence | planned | detector | ERR_INJ.rec_cap, rec_cmp | inverts one CRC bit after generation; software then reads a test record or sends a test batch | alm_rec_crc, PSLVERR or batch refused and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_rec_crc_gen; controls in u_err_inj |
-| SM-04 | Control lockstep (DCLS) | planned | detector | ERR_INJ.dcls_ctrl with group select | inverts one comparator input of the chosen signal group | alm_dcls_ctrl, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in the u_dcls_ctrl comparator; controls in u_err_inj |
-| SM-05 | APB and DMA watchdog | planned | detector | ERR_INJ.wdt_apb, wdt_dma | loads a limit of a few cycles for the next access or handshake | alm_wdt, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | mux in u_wdt; controls in u_err_inj |
-| SM-06 | APB bus EDC | planned | detector | ERR_INJ.bus_edc | inverts one bit of the received code, and one bit of the read code sent to the manager | alm_bus_edc, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_bus_edc; controls in u_err_inj |
-| SM-07 | Duplicate capture synchroniser | planned | detector | ERR_INJ.capture | inverts one of the two synchronised levels at the compare | alm_capture and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_capture_sync_dup; controls in u_err_inj |
-| SM-08 | Alarm collector, safe outputs | planned | detector | ERR_INJ.all fields, one after the other | an error at each checker, so that each alarm input, both rails and the safe pin levels are seen | o_safety_alarm_p/n, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; ERR_INJ_STAT.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | u_err_inj; controls in u_err_inj |
+| SM-01 | Core lockstep (DCLS) | planned | detector | tmr_err_inj.sel: dcls_core with idx = group | inverts one comparator input of the chosen signal group | alm_dcls_core, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in the u_dcls_core comparator; controls in u_err_inj |
+| SM-02 | Register EDC | planned | detector | tmr_err_inj.sel: cfg_edc with idx = register | inverts one code bit of the chosen register word at the check | alm_cfg_edc, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_csr_edc; controls in u_err_inj |
+| SM-03 | Record CRC with sequence | planned | detector | tmr_err_inj.sel: rec_cap, rec_cmp | gives the free checker one test record of zeros with a wrong code bit; no edge and no DMA transfer is needed | alm_rec_crc, PSLVERR or batch refused and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | test input of u_rec_crc_chk; controls in u_err_inj |
+| SM-04 | Control lockstep (DCLS) | planned | detector | tmr_err_inj.sel: dcls_ctrl with idx = group | inverts one comparator input of the chosen signal group | alm_dcls_ctrl, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in the u_dcls_ctrl comparator; controls in u_err_inj |
+| SM-05 | APB and DMA watchdog | planned | detector | tmr_err_inj.sel: wdt_apb, wdt_dma | lets the next APB access start with an expired limit, or shows the counter of one DMA group an open handshake close to its limit | alm_wdt, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | mux in u_wdt; controls in u_err_inj |
+| SM-06 | APB bus EDC | planned | detector | tmr_err_inj.sel: bus_edc with idx = address, write data or read data | inverts one bit of the received code, or one bit of the read code; the error of the read code is reported by the bus manager only | alm_bus_edc, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_bus_edc; controls in u_err_inj |
+| SM-07 | Duplicate capture synchroniser | planned | detector | tmr_err_inj.sel: capture with idx = pin | inverts one of the two synchronised levels at the compare | alm_capture and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | XOR in u_capture_sync_dup; controls in u_err_inj |
+| SM-08 | Alarm collector, safe outputs | planned | detector | tmr_err_inj.sel: all fields, one after the other | an error at each checker, so that each alarm input, both rails and the safe pin levels are seen | o_safety_alarm_p/n, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access | reset value off, one shot; accepted only after the key is written and while the timer is stopped and the DMA is idle; tmr_err_inj_sts.armed is visible; an unintended injection changes the check side only (a code bit, a compare input or a watchdog limit) and gives a false alarm (rows of u_err_inj) | u_err_inj; controls in u_err_inj |
 | SM-09 | External clock monitor | by the integrator | - | - | - | SoC clock alarm, not through the IP | - | - | AOU-04 |
 | SM-10 | External reset monitor | by the integrator | - | - | - | SoC reset alarm, not through the IP | - | - | AOU-05 |
 | SM-11 | External start-up LBIST | by the integrator | - | - | - | SoC self-test result | - | - | AOU-06 |
@@ -303,14 +308,14 @@ Software test sequence, for each row: bring the element into the state that the 
 
 | ID | Activate | Check | Return to normal |
 |---|---|---|---|
-| SM-01 | ERR_INJ.dcls_core with group select | alm_dcls_core, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-02 | ERR_INJ.cfg_edc | alm_cfg_edc, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-03 | ERR_INJ.rec_cap, rec_cmp | alm_rec_crc, PSLVERR or batch refused and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-04 | ERR_INJ.dcls_ctrl with group select | alm_dcls_ctrl, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-05 | ERR_INJ.wdt_apb, wdt_dma | alm_wdt, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-06 | ERR_INJ.bus_edc | alm_bus_edc, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-07 | ERR_INJ.capture | alm_capture and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
-| SM-08 | ERR_INJ.all fields, one after the other | o_safety_alarm_p/n, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-01 | tmr_err_inj.sel: dcls_core with idx = group | alm_dcls_core, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-02 | tmr_err_inj.sel: cfg_edc with idx = register | alm_cfg_edc, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-03 | tmr_err_inj.sel: rec_cap, rec_cmp | alm_rec_crc, PSLVERR or batch refused and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-04 | tmr_err_inj.sel: dcls_ctrl with idx = group | alm_dcls_ctrl, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-05 | tmr_err_inj.sel: wdt_apb, wdt_dma | alm_wdt, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-06 | tmr_err_inj.sel: bus_edc with idx = address, write data or read data | alm_bus_edc, PSLVERR and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-07 | tmr_err_inj.sel: capture with idx = pin | alm_capture and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
+| SM-08 | tmr_err_inj.sel: all fields, one after the other | o_safety_alarm_p/n, pins at safe level and the bit in the alarm status | the bit clears itself; software clears the status, which releases the pins, and runs a good access |
 
 ### Mechanisms found in the RTL
 
@@ -484,7 +489,7 @@ Software test sequence, for each row: bring the element into the state that the 
 | DFI-03 | Common supply and temperature | SM-01, SM-04, SM-07 | one supply domain | 2 cycle offset; supply and temperature monitor in the SoC (AOU-07) | to be confirmed by the integrator |
 | DFI-04 | Placement | both copies of SM-01 and SM-04; both synchronisers of SM-07 | adjacent cells, shared routing | separate regions in the floorplan | to be verified in layout |
 | DFI-05 | Shared input value | SM-01, SM-04 | both copies use the same register outputs and the same synchronised capture level | registers carry SM-02, records carry SM-03, the capture level is compared by SM-07 for ASIL D | in the ASIL B set the synchroniser is a single point; it is counted as uncovered |
-| DFI-06 | Shared address decode | SM-02 and the register bank | a wrong decode writes the word and its code together | SM-04 for ASIL D; software read back (AOU-09) for ASIL B, not credited. SM-06 checks before the decode and does not see it | counted as uncovered for ASIL B |
+| DFI-06 | Shared address decode | SM-02 and the register bank | a wrong decode writes a good word to another register | SM-02: the code holds the register address (REC-12). SM-04 for ASIL D. SM-06 checks before the decode and does not see it | a lost write is counted as uncovered for ASIL B; software reads the register back (AOU-09), not credited |
 | DFI-07 | Synthesis | SM-01, SM-04, SM-02, SM-03, SM-07 | the tool can merge equal flops | keep constraints and a netlist check | to be verified after synthesis |
 | DFI-08 | Shared alarm collector | all checkers, u_fault | one collector for all alarms | dual-rail output, start-up injection SM-08; PSLVERR is a second path for SM-03 to SM-06 | low |
 | DFI-09 | Safe output stage | u_safe_out, SM-01 | one mux in series with each pin | SM-01 compares behind the mux | a stuck mux gives an alarm but can keep the pin wrong; the SoC removes the load (AOU-11) |
@@ -494,9 +499,13 @@ Software test sequence, for each row: bring the element into the state that the 
 
 ### Why SM-06 is in the ASIL B set
 
-Without SM-06 (CFG-2) the SPFM for permanent faults is 89.5 %; the limit is 90 %. The largest group without a mechanism is the read mux of the registers, 3.8 % of the permanent rate. SM-06 covers it and the access registers, and CFG-2A reaches 93.5 %.
+SM-06 was added in version 0.2, when the set without it (CFG-2) reached 89.5 % and missed the limit of 90 %. **With REC-12 CFG-2 reaches 91.2 %, so SM-06 is no longer needed to pass the standard count.** It stays in the set for these reasons:
 
-Two groups stay without a mechanism in CFG-2A: the write decode of the registers (2.8 %, REC-12) and the flags of the capture FIFOs (2.7 %). CFG-3 covers both with SM-04.
+- The largest group without a mechanism in CFG-2 is the read mux of the registers, 3.8 % of the permanent rate. Only SM-06 covers it.
+- With the strict count CFG-2 has 83.2 %, CFG-2A 90.4 %.
+- REC-12 needs a checked request in front of the CSR, and that check is part of SM-06.
+
+Two larger groups stay without a mechanism in CFG-2A: the flags of the capture FIFOs (2.7 %) and lost register writes (1.4 %). CFG-3 covers both with SM-04.
 
 ### Sensitivity of the result
 
@@ -504,20 +513,21 @@ SPFM, permanent / transient. Bold values miss the limit of the target of that co
 
 | Check | CFG-2, limit 90 % | CFG-2A, limit 90 % | CFG-3, limit 99 % |
 |---|---|---|---|
-| As counted by the method | **89.52 %** / 98.72 % | 93.56 % / 99.35 % | 99.54 % / 99.78 % |
-| Without the hardware of the mechanisms | **83.46 %** / 97.63 % | **89.74 %** / 98.80 % | 99.13 % / 99.55 % |
-| Without the unused registers | **88.29 %** / 98.56 % | 92.82 % / 99.27 % | 99.49 % / 99.76 % |
-| Strict: without both | **80.17 %** / 96.98 % | **87.71 %** / 98.47 % | **98.96 %** / 99.43 % |
-| Every coverage capped at 99 % | **89.52 %** / 98.53 % | 93.56 % / 99.16 % | 99.54 % / 99.61 % |
-| Lockstep coverage 97 % in place of 99 % | **89.13 %** / 98.36 % | 93.18 % / 98.99 % | 99.11 % / 99.45 % |
-| Lockstep coverage 95 % in place of 99 % | **88.75 %** / 98.00 % | 92.80 % / 98.63 % | **98.67 %** / 99.11 % |
-| No check of the read codes in the bus manager | **89.52 %** / 98.72 % | **89.82 %** / 99.16 % | **96.38 %** / 99.61 % |
+| As counted by the method | 91.24 % / 99.17 % | 95.06 % / 99.36 % | 99.54 % / 99.78 % |
+| Without the hardware of the mechanisms | **86.01 %** / 98.44 % | 91.97 % / 98.80 % | 99.13 % / 99.55 % |
+| Without the unused registers | 90.22 % / 99.06 % | 94.50 % / 99.28 % | 99.50 % / 99.75 % |
+| Strict: without both | **83.23 %** / 98.01 % | 90.38 % / 98.47 % | **98.96 %** / 99.43 % |
+| Every coverage capped at 99 % | 91.24 % / 98.98 % | 95.06 % / 99.17 % | 99.54 % / 99.61 % |
+| Lockstep coverage 97 % in place of 99 % | 90.86 % / 98.81 % | 94.69 % / 99.00 % | 99.14 % / 99.45 % |
+| Lockstep coverage 95 % in place of 99 % | 90.48 % / 98.45 % | 94.32 % / 98.65 % | **98.74 %** / 99.12 % |
+| No check of the read codes in the bus manager | 91.24 % / 99.17 % | 91.40 % / 99.17 % | **96.44 %** / 99.61 % |
+| Same, strict count | **83.23 %** / 98.01 % | **83.23 %** / 98.01 % | **91.81 %** / **98.97 %** |
 
-The hardware of the mechanisms has no single-point faults and the unused registers have only safe faults. Both are in the total, as the method allows, and both raise the SPFM (OI-06). With the strict count CFG-2A misses its limit by 2.3 points and CFG-3 by less than 0.1 point.
+The hardware of the mechanisms has no single-point faults and the unused registers have only safe faults. Both are in the total, as the method allows, and both raise the SPFM (OI-06). With the strict count CFG-2A passes by less than 0.4 points and CFG-3 misses its limit by less than 0.1 point. The strict pass of CFG-2A needs a wrong-register part of at least about 43 % of the write decode faults; 50 % is assumed. The standard count passes for every split.
 
-The read check of SM-06 is in the bus manager. Without it neither CFG-2A nor CFG-3 reaches its target (AOU-13).
+The read check of SM-06 is in the bus manager. Without it CFG-3 fails, and CFG-2A keeps 91.4 % by the standard count but fails the strict count with 83.2 % (AOU-13).
 
-Failure rates ten times higher do not change the SPFM; the PMHF stays below its limit (0.61 FIT against 10 FIT for CFG-2A, 0.16 FIT against 1 FIT for CFG-3).
+Failure rates ten times higher do not change the SPFM; the PMHF stays below its limit (0.56 FIT against 10 FIT for CFG-2A, 0.16 FIT against 1 FIT for CFG-3).
 
 Limits for ASIL D: SPFM >= 99 %, LFM >= 90 %, PMHF < 1 FIT (10 % share of the item target).
 
@@ -533,13 +543,13 @@ Selected configuration, failure modes ranked by residual failure rate:
 | FM-063 | CF_CTL | transient | Record lost, repeated or overwritten | 0.04620 | 99.00 % | 0.000462 |
 | FM-078 | DMA | transient | Stored bit wrong | 0.40115 | 99.90 % | 0.000401 |
 | FM-061 | CAPSYNC | transient | Synchronised level stuck or wrong | 0.00400 | 90.00 % | 0.000400 |
+| FM-130 | BUSEDC | transient | Wrong address, data or control held | 0.03675 | 99.00 % | 0.000368 |
 | FM-037 | CNT | transient | Count wrong, stopped or beyond the period | 0.03300 | 99.00 % | 0.000330 |
 | FM-067 | CF_MEM | transient | Stored bit wrong | 0.33000 | 99.90 % | 0.000330 |
 | FM-004 | TOP | transient | Count read wrong | 0.03248 | 99.00 % | 0.000325 |
 | FM-019 | CSR | transient | Register bit wrong | 0.30267 | 99.90 % | 0.000303 |
 | FM-055 | FILT | transient | Edge lost, false or late | 0.03000 | 99.00 % | 0.000300 |
 | FM-029 | CSR | transient | Wrong address or data held | 0.02583 | 99.00 % | 0.000258 |
-| FM-025 | CSR | transient | Flag lost or set without cause | 0.02376 | 99.00 % | 0.000238 |
 
 The complete tables are in the workbook.
 
@@ -547,15 +557,15 @@ The complete tables are in the workbook.
 
 CFG-2A is `PARA_ASIL_TARGET` 1 and CFG-3 is `PARA_ASIL_TARGET` 2. CFG-2 is the earlier ASIL B set without SM-06 and is kept for comparison only. **The verdict column of this table uses the limits of ASIL D for every row.**
 
-The column `Area` compares with the whole RTL, including channels 4 to 7. Compared with the logic in use, the added area is 58 % for CFG-2, 59 % for CFG-2A and 89 % for CFG-3. The area limit of 35 % is an assumption and not a gate.
+The column `Area` compares with the whole RTL, including channels 4 to 7. Compared with the logic in use, the added area is 60 % for CFG-2, 63 % for CFG-2A and 92 % for CFG-3. The area limit of 35 % is an assumption and not a gate.
 
 | Config | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Verdict | Failed gates | Worst row | At integration | Element alone |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CFG-0 | RTL as built, no mechanism | 16.57 % | 21.58 % | 100.00 % | 2.6562 | 0.00 % | 41.7 | FAIL (estimate) | SPFM permanent, SPFM transient, PMHF | FM-078 | - | same |
 | CFG-1 | RTL as built with SoC part | 16.80 % | 21.63 % | 99.86 % | 2.6539 | 0.00 % | 51.7 | FAIL (estimate) | SPFM permanent, SPFM transient, PMHF | FM-078 | SM-09, SM-10, SM-11 | FAIL (estimate), 41.7 |
-| CFG-2 | earlier ASIL B set, without SM-06 | 89.52 % | 98.72 % | 95.22 % | 0.1122 | 42.50 % | 71.1 | FAIL (estimate) | SPFM permanent, SPFM transient | FM-029 | SM-09, SM-10, SM-11 | FAIL (estimate), 71.1 |
-| CFG-2A | ASIL B set | 93.56 % | 99.35 % | 95.33 % | 0.0610 | 43.66 % | 72.7 | FAIL (estimate) | SPFM permanent | FM-065 | SM-09, SM-10, SM-11 | FAIL (estimate), 72.6 |
-| CFG-3 | ASIL D set | 99.54 % | 99.78 % | 94.83 % | 0.0159 | 65.20 % | 95.4 | PASS (estimate) | - | FM-045 | SM-09, SM-10, SM-11 | PASS (estimate), 95.4 |
+| CFG-2 | earlier ASIL B set, without SM-06 | 91.24 % | 99.17 % | 95.22 % | 0.0808 | 43.91 % | 71.4 | FAIL (estimate) | SPFM permanent | FM-065 | SM-09, SM-10, SM-11 | FAIL (estimate), 71.3 |
+| CFG-2A | ASIL B set | 95.06 % | 99.36 % | 95.29 % | 0.0563 | 46.17 % | 73.7 | FAIL (estimate) | SPFM permanent | FM-065 | SM-09, SM-10, SM-11 | FAIL (estimate), 73.5 |
+| CFG-3 | ASIL D set | 99.54 % | 99.78 % | 94.77 % | 0.0163 | 67.71 % | 95.2 | PASS (estimate) | - | FM-045 | SM-09, SM-10, SM-11 | PASS (estimate), 95.2 |
 
 > **Note:** Mechanisms under `At integration` are implemented outside this element, by the integrator, and are credited in the metrics, score and verdict. The credit is valid only when the integrator fulfils the named Assumption of Use; `Element alone` shows the result without it. Their hardware, failure rate and area are not in this FMEDA.
 
@@ -588,20 +598,21 @@ Nothing in this plan has been run. The mechanisms do not exist in the RTL yet.
 | FI-05 | PREADY, DMA request and acknowledge | stuck-at | SM-05 | alarm at the programmed limit |
 | FI-06 | address, write data, read mux | bit flip and stuck-at | SM-06 | alarm for each single error |
 | FI-07 | capture synchronisers | stuck-at and random delay of one cycle | SM-07 | alarm for stuck-at, no alarm for the delay |
-| FI-08 | each ERR_INJ bit | software test | SM-08 | each alarm bit, both rails and each safe pin level seen |
+| FI-08 | each bit of tmr_err_inj.sel and each idx | software test | SM-08 | each alarm bit, both rails and each safe pin level seen |
 
 ## 11. Open issues
 
 | ID | Issue | Owner | Impact |
 |---|---|---|---|
 | OI-01 | All failure rates are placeholders, and the coverages come from literature or argument. | foundry contact, safety manager | the verdict is an estimate and not sign-off evidence |
-| OI-02 | Section 18 of the specification gives no safety target, and section 1.1 excludes safety. The analysis needs PARA_ASIL_TARGET, new ports and registers. | designer | the specification, the CSR workbook and the RTL need an update before this result applies |
+| OI-02 | Specification v0.23 and CSR workbook v0.21 define PARA_ASIL_TARGET, the ports and the registers. The RTL still implements v0.22. | designer | this result applies only after the RTL is written |
 | OI-03 | None of SM-01 to SM-08 exists in the RTL. Their sizes are estimates. | designer | area, SPFM and LFM change after the RTL is written |
 | OI-04 | Channels 4 to 7 are left out because constants switch them off. No synthesis has confirmed that they are removed. | designer | if they stay in the netlist, a fault there can set a raw interrupt flag |
 | OI-05 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-06 | The SPFM counts the hardware of the mechanisms and the safe faults of unused registers in the total, as the method allows. Both raise the result. Section 8 gives the strict count. | safety manager | the assessor may ask for the stricter count |
 | OI-07 | The input delay of SM-01 must hold back about 600 configuration bits by 2 cycles. | designer | about 9 500 gates; a smaller scheme is possible |
 | OI-08 | The lockstep comparators and the code checks add logic to paths that already need 17 logic levels for 600 MHz. | designer | the main path must not get a compare or a mux other than u_safe_out; new timing estimate needed |
+| OI-09 | The split of write decode faults into wrong register (50 %) and lost write (50 %) is an assumption. | designer | CFG-2A keeps its result for every split; its strict count needs at least about 43 % wrong register |
 
 ## 12. Improvement recommendations
 
@@ -610,16 +621,16 @@ The effect is that of the recommendation alone, added to CFG-0.
 | ID | Priority | Finding | Change | Mechanisms | Blocks | Effect | Alternative | Verification | Status |
 |---|---|---|---|---|---|---|---|---|---|
 | REC-01 | must | The timing core has no redundancy. The terminal count is an equality match only (m_vlsit_timer_inc_match.sv), so an upset above PERIOD lets the counter run to the end of the 32-bit range, about 7.2 s at 600 MHz without prescaler. | Add SM-01: lockstep of the timing core, compared behind the safe output stage. | SM-01 | u_timer_counter, u_period_stage, u_cmp / timeout / width stages 0-3, u_channel 0-3, input filter logic 0-3, u_pwm_input 0-1, own logic of m_vlsit_timer | 2.6562 -> 1.5345 FIT, score 41.7 -> 44.6, area 30.58 % | An independent output monitor for each pin: smaller, but it does not see wrong timestamps, PWM input results or timeouts. | Flip each flop of the core; measure the coverage. CDC check that no path from another domain enters the lockstep. | accepted |
-| REC-02 | must | No register carries a code. One upset changes the period, polarity or interrupt mask until software writes again. | Add SM-02: Hamming code for each register word, checked every cycle. | SM-02 | u_timer_csr | 2.6562 -> 2.3137 FIT, score 41.7 -> 41.1, area 6.55 % | Inverted shadow copy: same coverage, about 2000 flops in place of 440. | Flip each register and code bit; alarm in the next cycles. | accepted |
+| REC-02 | must | No register carries a code. One upset changes the period, polarity or interrupt mask until software writes again. | Add SM-02: CRC-8 for each register word and its address, checked every cycle. | SM-02 | u_timer_csr | 2.6562 -> 2.2823 FIT, score 41.7 -> 40.9, area 7.71 % | Inverted shadow copy: same coverage, about 2000 flops in place of 560. | Flip each register and code bit; alarm in the next cycles. | accepted |
 | REC-03 | must | Capture and compare records cross flop storage and burst buffers without a code. The error flags of the FIFO cores are open (w_unused_overflow, w_unused_underflow in m_vlsit_timer_capture_fifo.sv). | Add SM-03: CRC-8 with a sequence count from capture to PRDATA and from the stream port to the batch update. | SM-03 | u_capture_fifo 0-3 control, u_capture_fifo 0-3 storage, u_capture_dma_queue control, u_capture_dma_queue storage, u_timer_dma, u_apb_stream_bridge, u_arb_search_hold / move | 2.6562 -> 1.6035 FIT, score 41.7 -> 57.0, area 3.62 % | Parity for each byte: smaller, but misses a lost or repeated record. | Flip each storage, pointer and select bit; drop and repeat records. | accepted |
-| REC-04 | must | Neither the APB stream access nor the DMA request has a time limit. A stuck acknowledge blocks the transfer for ever. | Add SM-05: watchdog for APB accesses and DMA handshakes, 5 ms at most. | SM-05 | u_apb_stream_bridge, u_timer_dma, u_timer_csr | 2.6562 -> 2.6304 FIT, score 41.7 -> 51.8, area 0.57 % | A bus watchdog in the SoC: covers the APB part only. | Hold back PREADY and the DMA acknowledge. | accepted |
+| REC-04 | must | Neither the APB stream access nor the DMA request has a time limit. A stuck acknowledge blocks the transfer for ever. | Add SM-05: watchdog for APB accesses and DMA handshakes, 5 ms at most. | SM-05 | u_apb_stream_bridge, u_timer_dma, u_timer_csr | 2.6562 -> 2.6304 FIT, score 41.7 -> 51.8, area 0.83 % | A bus watchdog in the SoC: covers the APB part only. | Hold back PREADY and the DMA acknowledge. | accepted |
 | REC-05 | must | The IP has no alarm output, and nothing forces the pins to a safe level. tmr_irq_inj0/1 only sets the interrupt flags and tests no detector. | Add SM-08: alarm collector with two rails, safe pin levels, error injection with key and one-shot bits, and observation outputs for the clock and both resets. | SM-08 | u_fault, u_err_inj, u_safe_out | 2.6562 -> 2.6564 FIT, score 41.7 -> 41.7, area 1.15 % | Safe pin levels in the pad ring of the SoC; the alarm is still needed. | Inject one error into each checker; check both rails and each pin. | accepted |
 | REC-06 | must | For ASIL D the decode, the FIFO control and the DMA control are single points. An illegal DMA state returns to idle without an indication (m_vlsit_timer_dma.sv). | Add SM-04: lockstep of the control logic for PARA_ASIL_TARGET 2. | SM-04 | u_timer_csr, u_capture_fifo 0-3 control, u_capture_dma_queue control, u_arb_search_hold / move, u_timer_dma, u_apb_stream_bridge, own logic of m_vlsit_timer | 2.6562 -> 2.4641 FIT, score 41.7 -> 37.4, area 21.21 % | Duplicated pointers and state codes: smaller, about 90 %. | Flip each flop and force each gate of the control logic. | accepted |
-| REC-07 | must | Read data and write data are bare on the APB. A fault in the read mux gives a wrong count or PWM result without an indication. | Add SM-06 for PARA_ASIL_TARGET 1 and 2: codes on address, write data and read data, the read code taken from the source. | SM-06 | u_timer_csr | 2.6562 -> 2.5964 FIT, score 41.7 -> 51.9, area 1.15 % | Software reads each value twice: finds transients only. | Flip each bus bit and each select of the read mux. | accepted |
-| REC-11 | must | The earlier ASIL B set (CFG-2) reaches 89.5 % SPFM for permanent faults; the limit is 90 %. The read mux, the write decode and the access registers have no mechanism in this set. | Add SM-06 to the set of PARA_ASIL_TARGET 1 (CFG-2A): 93.5 %, about 1 % more area. The bus manager then needs the codes for ASIL B too (AOU-13). | SM-06 | u_timer_csr | 2.6562 -> 2.5964 FIT, score 41.7 -> 51.9, area 1.15 % | Add SM-04: 96.3 %, about 21 % more area, no change at the bus manager. | Same as REC-07. | accepted |
+| REC-07 | must | Read data and write data are bare on the APB. A fault in the read mux gives a wrong count or PWM result without an indication. | Add SM-06 for PARA_ASIL_TARGET 1 and 2: codes on address, write data and read data, the read code taken from the source. | SM-06 | u_timer_csr | 2.6562 -> 2.6231 FIT, score 41.7 -> 51.8, area 2.25 % | Software reads each value twice: finds transients only. | Flip each bus bit and each select of the read mux. | accepted |
+| REC-11 | must | The earlier ASIL B set (CFG-2) reached 89.5 % SPFM for permanent faults in version 0.2; the limit is 90 %. With REC-12 it reaches 91.2 %, but only 83.2 % by the strict count. The read mux has no mechanism in this set. | Add SM-06 to the set of PARA_ASIL_TARGET 1 (CFG-2A): 95.1 %, about 2 % more area. The bus manager then needs the codes for ASIL B too (AOU-13). | SM-06 | u_timer_csr | 2.6562 -> 2.6231 FIT, score 41.7 -> 51.8, area 2.25 % | Add SM-04: 96.3 %, about 21 % more area, no change at the bus manager. | Same as REC-07. | accepted |
 | REC-08 | should | Each capture pin has one synchroniser, and both lockstep copies use its output. | Add SM-07 for PARA_ASIL_TARGET 2: second synchroniser with a tolerant compare, outside the lockstep. | SM-07 | capture synchronisers 0-3 | 2.6562 -> 2.6525 FIT, score 41.7 -> 51.7, area 0.32 % | The software compares two capture channels on the same signal. | Force one synchroniser; check that asynchronous edges give no false alarm. | accepted |
 | REC-09 | should | The upper words of 25 timing values exist as registers although the 32-bit counter does not use them (800 flops), and the registers of channels 4 to 7 exist without their channels. | Remove these registers in the CSR generator when the parameters do not need them. | - | u_timer_csr | not visible in the metrics | Keep them; they are safe faults but cost area and code bits. | Regression with 32 and 64 bits, 4 and 8 channels. | proposed |
-| REC-12 | should | In CFG-2A the write decode of the registers has no mechanism (2.8 % of the permanent rate, FM-129). A wrong decode writes the word and its valid code to another register. | Include the register address in the code of SM-02. The check of each register uses its own fixed address, so a word that was meant for another register raises alm_cfg_edc. A lost write stays undetected. | SM-02 | u_timer_csr | 2.6562 -> 2.3137 FIT, score 41.7 -> 41.1, area 6.55 % | Add SM-04 to the ASIL B set: also finds lost writes, about 21 % more area. | Force each write select; count the wrong and the lost writes separately. | proposed |
+| REC-12 | should | In version 0.2 the write decode of the registers had no mechanism in CFG-2A (2.8 % of the permanent rate). A wrong decode writes the word and its valid code to another register. | Include the register address in the code of SM-02. The check of each register uses its own fixed address, so a word that was meant for another register raises alm_cfg_edc. A lost write is not credited (FM-128), although the separate write selection of the code store is expected to find most of them. | SM-02 | u_timer_csr | 2.6562 -> 2.2823 FIT, score 41.7 -> 40.9, area 7.71 % | Add SM-04 to the ASIL B set: also finds lost writes, about 21 % more area. | Force each write select; count the wrong and the lost writes separately. | accepted |
 | REC-10 | could | The active value in u_period_stage is not connected; the counter holds the value that is used. | Remove the copy, or compare it with the counter as an extra check. | - | u_period_stage | not visible in the metrics | Leave it as it is. | Equivalence check. | proposed |
 
 ### Effect of further mechanisms
@@ -636,10 +647,10 @@ Each further mechanism alone:
 |---|---|---|---|---|---|---|---|---|
 | SM-01 | Core lockstep (DCLS) | 62.27 % | 73.51 % | 52.47 % | 1.5345 | 30.58 % | 44.6 | SPFM permanent, SPFM transient, LFM, PMHF |
 | SM-03 | Record CRC with sequence | 43.82 % | 55.85 % | 88.75 % | 1.6035 | 3.62 % | 57.0 | SPFM permanent, SPFM transient, LFM, PMHF |
-| SM-02 | Register EDC | 31.64 % | 36.28 % | 73.85 % | 2.3137 | 6.55 % | 41.1 | SPFM permanent, SPFM transient, LFM, PMHF |
+| SM-02 | Register EDC | 34.92 % | 38.14 % | 72.49 % | 2.2823 | 7.71 % | 40.9 | SPFM permanent, SPFM transient, LFM, PMHF |
 | SM-04 | Control lockstep (DCLS) | 53.00 % | 38.03 % | 57.41 % | 2.4641 | 21.21 % | 37.4 | SPFM permanent, SPFM transient, LFM, PMHF |
-| SM-06 | APB bus EDC | 26.01 % | 23.24 % | 93.72 % | 2.5964 | 1.15 % | 51.9 | SPFM permanent, SPFM transient, PMHF |
-| SM-05 | APB and DMA watchdog | 20.43 % | 23.14 % | 94.60 % | 2.6304 | 0.57 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
+| SM-06 | APB bus EDC | 26.77 % | 23.33 % | 90.26 % | 2.6231 | 2.25 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
+| SM-05 | APB and DMA watchdog | 20.71 % | 23.44 % | 93.02 % | 2.6304 | 0.83 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
 | SM-07 | Duplicate capture synchroniser | 16.99 % | 22.19 % | 97.40 % | 2.6525 | 0.32 % | 51.7 | SPFM permanent, SPFM transient, PMHF |
 | SM-10 | External reset monitor (at integration, AOU-05) | 16.67 % | 21.63 % | 99.94 % | 2.6542 | 0.00 % | 51.7 | SPFM permanent, SPFM transient, PMHF |
 | SM-09 | External clock monitor (at integration, AOU-04) | 16.70 % | 21.58 % | 99.92 % | 2.6559 | 0.00 % | 51.7 | SPFM permanent, SPFM transient, PMHF |
@@ -650,16 +661,15 @@ Step by step, largest gain first:
 
 | Step | Add | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Failed gates |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | SM-06 | APB bus EDC | 26.01 % | 23.24 % | 93.72 % | 2.5964 | 1.15 % | 51.9 | SPFM permanent, SPFM transient, PMHF |
-| 2 | SM-05 | APB and DMA watchdog | 29.74 % | 24.78 % | 90.90 % | 2.5706 | 1.73 % | 52.1 | SPFM permanent, SPFM transient, PMHF |
-| 3 | SM-10 | External reset monitor (at integration, AOU-05) | 29.84 % | 24.83 % | 90.90 % | 2.5686 | 1.73 % | 52.1 | SPFM permanent, SPFM transient, PMHF |
-| 4 | SM-08 | Alarm collector, safe outputs | 30.81 % | 26.51 % | 97.50 % | 2.5688 | 2.89 % | 52.1 | SPFM permanent, SPFM transient, PMHF |
-| 5 | SM-01 | Core lockstep (DCLS) | 71.25 % | 75.24 % | 94.92 % | 1.4479 | 33.48 % | 61.8 | SPFM permanent, SPFM transient, PMHF |
-| 6 | SM-03 | Record CRC with sequence | 87.14 % | 93.62 % | 95.44 % | 0.4038 | 37.10 % | 71.8 | SPFM permanent, SPFM transient |
-| 7 | SM-02 | Register EDC | 93.48 % | 99.35 % | 95.33 % | 0.0613 | 43.66 % | 72.6 | SPFM permanent |
-| 8 | SM-04 | Control lockstep (DCLS) | 99.44 % | 99.72 % | 94.85 % | 0.0199 | 64.88 % | 95.4 | none |
+| 1 | SM-06 | APB bus EDC | 26.77 % | 23.33 % | 90.26 % | 2.6231 | 2.25 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
+| 2 | SM-10 | External reset monitor (at integration, AOU-05) | 26.86 % | 23.39 % | 90.26 % | 2.6210 | 2.25 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
+| 3 | SM-08 | Alarm collector, safe outputs | 27.88 % | 25.10 % | 98.27 % | 2.6212 | 3.40 % | 51.8 | SPFM permanent, SPFM transient, PMHF |
+| 4 | SM-01 | Core lockstep (DCLS) | 68.95 % | 74.41 % | 95.07 % | 1.5003 | 33.99 % | 61.0 | SPFM permanent, SPFM transient, PMHF |
+| 5 | SM-03 | Record CRC with sequence | 84.84 % | 92.84 % | 95.57 % | 0.4562 | 37.61 % | 71.3 | SPFM permanent, SPFM transient |
+| 6 | SM-02 | Register EDC | 92.95 % | 99.04 % | 95.45 % | 0.0824 | 45.33 % | 72.0 | SPFM permanent |
+| 7 | SM-04 | Control lockstep (DCLS) | 99.44 % | 99.72 % | 94.81 % | 0.0203 | 66.55 % | 95.3 | none |
 
-CFG-0+SM-06+SM-05+SM-10+SM-08+SM-01+SM-03+SM-02+SM-04 reaches every gate (estimate).
+CFG-0+SM-06+SM-10+SM-08+SM-01+SM-03+SM-02+SM-04 reaches every gate (estimate).
 
 Largest residual failure modes that remain at the end of the path:
 
