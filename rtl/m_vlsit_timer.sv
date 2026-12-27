@@ -648,13 +648,15 @@ module m_vlsit_timer #(
         .o_rec_code      (w_rec_code)
       );
 
-      // SM-02: register codes
+      // SM-02: register codes and the write event of the register block
       m_vlsit_timer_csr_edc u_csr_edc (
         .i_clk_timer   (i_clk_timer),
         .i_rst_n_timer (w_rst_n_timer),
         .i_reg_wr      (w_reg_wr),
         .i_addr        (w_int_paddr[15:2]),
         .i_wdata       (w_int_pwdata),
+        .i_evt_en      (w_reg_wr_en),
+        .i_evt_addr    (w_reg_wr_addr),
         .i_cfg         (w_cfg),
         .i_load_clr    (w_ctrl[3]),
         .i_cap_clr     (w_cap_clr_done),

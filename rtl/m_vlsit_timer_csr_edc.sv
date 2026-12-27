@@ -8,12 +8,14 @@
  *                written word is made from the checked request flops and stored with a write
  *                selection of its own. Every register is checked in every clock against its
  *                fixed address, so a word in a wrong register is found (REC-12). A hardware
- *                clear takes only the part of its bit out of the code.
+ *                clear takes only the part of its bit out of the code. The write event that the
+ *                register block gives to the core is compared with an event made here (REC-13).
  */
 `timescale 1ns/1ps
 
 module m_vlsit_timer_csr_edc #(
   localparam logic [31:0] LPARA_CFG_CNT = 32'd69,
+  localparam logic [31:0] LPARA_IDX_EVT = 32'h6a,  // injection index of the write event check
   localparam logic [31:0] LPARA_CODE_BIT3 = 32'h38,  // part of data bit 3 in the code
   localparam logic [31:0] LPARA_CODE_BIT4 = 32'h70,  // part of data bit 4 in the code
   localparam logic [31:0] LPARA_CODE_BIT5 = 32'he0  // part of data bit 5 in the code
@@ -28,13 +30,18 @@ module m_vlsit_timer_csr_edc #(
   input  wire  [15:2]                    i_addr,
   input  wire  [31:0]                    i_wdata,
 
+  // Write event and address of the register block, as the timing cores get them
+  input  wire                            i_evt_en,
+  input  wire  [15:0]                    i_evt_addr,
+
   // Register words and the hardware clears of tmr_ctrl.load, tmr_dma_cfg.cap_clr and .cmp_clr
   input  wire  [LPARA_CFG_CNT-1:0][31:0] i_cfg,
   input  wire                            i_load_clr,
   input  wire                            i_cap_clr,
   input  wire                            i_cmp_clr,
 
-  // Error injection for one clock at the register with word address i_inj_idx
+  // Error injection for one clock at the register with word address i_inj_idx, or at the check of
+  // the write event when i_inj_idx is the word address of tmr_err_inj
   input  wire                            i_inj,
   input  wire  [6:0]                     i_inj_idx,
 
@@ -62,6 +69,16 @@ module m_vlsit_timer_csr_edc #(
   logic w_cap_bit;
   logic w_cmp_bit;
   logic w_load_bit;
+
+  // Second write event and the result of its check
+  logic [127:0] w_evt_words;
+  logic reg_evt_word;
+  logic w_evt_en;
+  logic [15:0] w_evt_addr;
+  logic w_evt_inj;
+  logic [16:0] reg_evt_csr;
+  logic [16:0] reg_evt_own;
+  logic reg_evt_bad;
 
   // Check result of each register
   logic [LPARA_CFG_CNT-1:0] reg_bad;
@@ -192,6 +209,28 @@ module m_vlsit_timer_csr_edc #(
       reg_mask <= w_mask;
   end
 
+  // One bit for each word address with a writable field: a write there gives an event.
+  assign w_evt_words = 128'h000007e81ffff0000ffffbb83fffffdf;
+  // The event from the checked request. The register block gives address 0 without an event.
+  assign w_evt_en    = i_reg_wr & reg_evt_word;
+  assign w_evt_addr  = {16{w_evt_en}} & {i_addr, 2'b00};
+  assign w_evt_inj   = i_inj & (i_inj_idx == LPARA_IDX_EVT[6:0]);
+  // Both events are stored and then compared in every clock, so a lost, a wrong and an extra event
+  // are found. The flops in front of the compare cut the path from the register block.
+  always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_event
+    if (!i_rst_n_timer) begin
+      reg_evt_word <= 1'b0;
+      reg_evt_csr  <= '0;
+      reg_evt_own  <= '0;
+      reg_evt_bad  <= 1'b0;
+    end else begin
+      reg_evt_word <= w_in_map & w_evt_words[i_addr[8:2]];
+      reg_evt_csr  <= {i_evt_en, i_evt_addr};
+      reg_evt_own  <= {w_evt_en ^ w_evt_inj, w_evt_addr};
+      reg_evt_bad  <= (reg_evt_csr != reg_evt_own);
+    end
+  end
+
   // A command bit that hardware clears in this clock: its value is the one that would be stored.
   assign w_load_bit  = w_wr_sel[0] ? i_wdata[3] : i_cfg[0][3];
   assign w_cap_bit   = w_wr_sel[4] ? i_wdata[4] : i_cfg[4][4];
@@ -243,12 +282,12 @@ module m_vlsit_timer_csr_edc #(
   // Stored codes, also the source of the read code
   assign o_code = reg_code;
 
-  // One alarm for all registers
+  // One alarm for all registers and the write event
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_alarm
     if (!i_rst_n_timer)
       reg_alarm <= 1'b0;
     else
-      reg_alarm <= (|reg_bad);
+      reg_alarm <= (|reg_bad) | reg_evt_bad;
   end
   // Alarm output
   assign o_alarm = reg_alarm;

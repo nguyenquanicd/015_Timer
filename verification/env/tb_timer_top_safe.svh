@@ -5,6 +5,7 @@
   localparam logic [15:0] A_WDMA = 16'h01a0, A_KEY = 16'h01a4, A_INJ = 16'h01a8, A_ISTS = 16'h01ac;
   localparam logic [7:0]  LP_SAFE = 8'ha5;
   int fi_detected = 0, fi_placed = 0;
+  logic [15:0] fi_addr = '0;
 
   // Word address of each register with a code, in the order of the RTL index.
   function automatic logic [15:0] cfg_addr(input int i);
@@ -159,6 +160,13 @@
       wr(cfg_addr(i), 32'hffff_ffff); rdc(cfg_addr(i));
       wr(cfg_addr(i), 32'h0000_0000); rdc(cfg_addr(i));
     end
+    // Writes that the register block takes, rejects or ignores: every word address, also with a
+    // missing strobe, a wrong alignment and an address above the map.
+    for (int i = 0; i < 128; i++) begin
+      v = (i >= 100) ? 32'hffff_ffff : 32'd0;
+      apb(1'b1, 16'(i * 4), v); apb(1'b1, 16'(i * 4), v, 4'(1 << (i % 4)) ^ 4'hf);
+      apb(1'b1, 16'(i * 4 + 1 + i % 3), v); apb(1'b1, 16'(i * 4) | (16'h0200 << (1 + i % 6)), v);
+    end
     wr(A_WAPB, 32'hffff_ffff); wr(A_WDMA, 32'hffff_ffff);
     wr(A_SLVL, 32'hffff_ff00 | LP_SAFE);
     tclk(10);
@@ -178,7 +186,7 @@
     wr(A_SLVL, {24'd0, LP_SAFE}); clear_alarm("safe level bit");
     // Write selection of the CSR: a lost write, and a word that goes to a wrong register.
     force `CTRL_CSR.w_we_tmr_period = 1'b0; wr(A_PER, 32'h55); release `CTRL_CSR.w_we_tmr_period;
-    want_alarm(9'h002, 8, "lost write"); lost++;
+    want_alarm(9'h002, 8, "lost write"); lost++; chk(`SAFE_TOP.u_csr_edc.reg_bad[1] === 1'b1, "code check of a lost write");
     wr(A_PER, 32'h0); clear_alarm("lost write");
     force `CTRL_CSR.w_we_tmr_period = 1'b0; force `CTRL_CSR.w_we_tmr_ch0_cmp = 1'b1;
     @(posedge clk_apb); wr(A_PER, 32'h55);
@@ -194,7 +202,21 @@
     join
     release `CTRL_CSR.w_we_tmr_period; release `SAFE_TOP.u_csr_edc.w_wr_sel;
     want_alarm(9'h002, 8, "word and code in the same wrong register"); wrong++;
+    chk(`SAFE_TOP.u_csr_edc.reg_bad[13] === 1'b1, "address in the code of the wrong register");
     wr(A_CMP0, 32'h0); wr(A_PER, 32'h0); clear_alarm("same wrong register");
+    // Write event of the CSR to both timing cores (REC-13). The register and its code are right in
+    // all these cases, so only the check of the event can find them.
+    force dut.w_reg_wr_en = 1'b0; wr(A_PER, 32'h55); release dut.w_reg_wr_en;
+    want_alarm(9'h002, 8, "lost write event"); rdc(A_PER); chk(rd == 32'h55 && `SAFE_TOP.u_csr_edc.reg_bad === '0, "register and code after a lost write event");
+    wr(A_PER, 32'h0); clear_alarm("lost write event");
+    for (int b = 0; b < 16; b++) begin
+      fi_addr = A_PER ^ (16'd1 << b); force dut.w_reg_wr_addr = fi_addr; wr(A_PER, 32'h55); release dut.w_reg_wr_addr;
+      want_alarm(9'h002, 8, $sformatf("address bit %0d of the write event", b));
+      wr(A_PER, 32'h0); clear_alarm("address of the write event");
+    end
+    @(negedge clk_tmr); force dut.w_reg_wr_addr = A_CMP0; force dut.w_reg_wr_en = 1'b1; @(negedge clk_tmr);
+    release dut.w_reg_wr_en; release dut.w_reg_wr_addr;
+    want_alarm(9'h002, 8, "write event without a write"); clear_alarm("write event without a write");
     $display("  INFO lost writes %0d, wrong registers %0d, all found", lost, wrong);
   endtask
 
@@ -436,6 +458,7 @@
     alarm_ok = 1'b1;
     for (int i = 0; i < 5; i++) begin inject(0, i, 1, ""); want_alarm(9'h001, 12, $sformatf("inject dcls_core %0d", i)); clear_alarm("dcls_core"); end
     for (int i = 0; i < 69; i++) begin inject(1, cfg_addr(i) / 4, 1, ""); want_alarm(9'h002, 12, $sformatf("inject cfg_edc %0d", i)); clear_alarm("cfg_edc"); end
+    inject(1, A_INJ / 4, 1, ""); want_alarm(9'h002, 12, "inject the write event check"); clear_alarm("write event check");
     inject(2, 0, 1, ""); want_alarm(9'h004, 12, "inject rec_cap"); clear_alarm("rec_cap");
     inject(3, 0, 1, ""); want_alarm(9'h008, 12, "inject rec_cmp"); clear_alarm("rec_cmp");
     if (TB_ASIL == 2) for (int i = 0; i < 4; i++) begin inject(4, i, 1, ""); want_alarm(9'h010, 12, $sformatf("inject dcls_ctrl %0d", i)); clear_alarm("dcls_ctrl"); end

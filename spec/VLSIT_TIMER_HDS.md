@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "TIMER-IP-SPEC"
 title: "Configurable Multi-Channel Timer with Input Capture, Output Compare, PWM, and DMA Design Specification"
 ip_name: "m_vlsit_timer"
-version: "0.23"
+version: "0.24"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -39,8 +39,9 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.21 | 2026-11-05 | Recorded the APB-CSR-Generator v3.3 refresh in `rtl/`, including the generated synchronizer adapter and verified workbook manifest. Removed pseudo-placeholder angle brackets from module naming descriptions so the specification checker passes. The earlier `rtl/` set is retained. The 93-register map and Timer behavior are unchanged. |
 | 0.22 | 2026-12-24 | Fixed the defects PB-01 to PB-18 of the 2026-12-23 implementation review. Added start and load behavior, `upd_hold`, `load`, `dbg_en`, `cap_en`, `cmp_en`, CPU capture registers, `tmr_version`, `tmr_param`, and the input `i_dbg_halt` (CSR workbook v0.20, 99 registers). Timer outputs come from flops. Defined `cqovf`, `mqovf` and `dperr` exactly. Corrected module, field and signal names. A timing value written in the same clock as an update stays pending instead of being lost. Shortened the longest logic paths for the 600 MHz target without a change of behavior. Redrew WF-001 to WF-013 from RTL simulation. Added an SDC template, TEST-022, REQ-IF-006 and DEC-042 to DEC-044. |
 | 0.23 | 2026-12-26 | Added the safety features, first as a specification and on the same day in the RTL. New: parameter `PARA_ASIL_TARGET` (0 none, 1 ASIL B set, 2 ASIL D set), alarm, bus code and observation ports (6.2), bus codes (6.5), registers 0x0190 to 0x01AC (CSR workbook v0.21, 107 registers), errors, tests, implementation rules and section 18. The register code holds the register address (REC-12). Added REQ-SAFE-001 to REQ-SAFE-013, TEST-023 to TEST-032 and DEC-046 to DEC-053. The RTL has a new module split (14.2). With `PARA_ASIL_TARGET` 0 the behavior of v0.22 is unchanged. |
+| 0.24 | 2026-12-27 | The safety builds check the write event that the register block gives to the timing cores (REC-13): extended REQ-SAFE-003, SM-02 (18.2), index 0x6A of `cfg_edc` (18.4), TEST-026 and TEST-032; added DEC-054. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 
-> **State of the RTL.** Everything marked `PARA_ASIL_TARGET` 1 or 2 in this document is a requirement for the next RTL release. The RTL in `rtl/` has neither the parameter nor the new ports and registers, and `tmr_version` reports 0.22.0.
+> **State of the RTL.** The RTL in `rtl/` contains everything that this document marks with `PARA_ASIL_TARGET` 1 or 2. `tmr_version` reports 0.23.0.
 
 ## Document map
 
@@ -219,7 +220,7 @@ Naming rule: default vlsit-rtl-generator naming v2, VLSIT_RTL_Design_Rule.md v2,
 | REQ-RESET-002 | Reset shall disable the timer and channels, select up-counting, set each capture filter to divider /1 and one confirming sample, empty queues, clear interrupt raw/enable state, and drive timer outputs low. | User decision | Reset | Reset-value inspection and simulation |
 | REQ-SAFE-001 | `PARA_ASIL_TARGET` shall select the mechanisms of section 18.2: 0 none, 1 the ASIL B set, 2 the ASIL D set. With value 0 no output shall differ from version 0.22 in any cycle, except the value of `tmr_version`; the added outputs shall be constant 0. | HSR-15, DEC-046 | All | Regression and equivalence check |
 | REQ-SAFE-002 | The timing core and the raw interrupt flags shall run in lockstep (SM-01); with value 2 also the control logic (SM-04). A lockstep region shall have one clock, no synchronizer inside, and only inputs and outputs of that clock. The copy shall get its inputs and its reset release 2 cycles late and shall be compared with the main outputs delayed by 2 cycles. The functional outputs shall not be delayed. | HSR-01, HSR-02, HSR-03 | CFG-ASIL-B, CFG-ASIL-D | Fault injection; structural and CDC review |
-| REQ-SAFE-003 | Every writable configuration register shall have a CRC-8 code that is made from the checked write data and the register address, and that is checked in every clock behind the register outputs (SM-02). The check of a register shall use the fixed address of that register. | HSR-04, REC-12 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
+| REQ-SAFE-003 | Every writable configuration register shall have a CRC-8 code that is made from the checked write data and the register address, and that is checked in every clock behind the register outputs (SM-02). The check of a register shall use the fixed address of that register. The write event and address that the timing cores get shall be compared in every clock with an event made from the checked request; a difference shall raise `cfg_edc`. | HSR-04, REC-12, REC-13 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
 | REQ-SAFE-004 | Each capture and compare/update record shall carry a CRC-8 over its tag, its value and a sequence count that both sides keep and that is not sent (SM-03). A wrong capture record shall be read with PSLVERR; a batch with a wrong record shall not change any timing value. | HSR-05 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
 | REQ-SAFE-005 | An APB access that is longer than `tmr_wdt_apb` shall end with PSLVERR. A DMA handshake that is longer than `tmr_wdt_dma` shall raise an alarm. Each DMA group shall have its own counter (SM-05). | HSR-06 | CFG-ASIL-B, CFG-ASIL-D | Directed simulation and fault injection |
 | REQ-SAFE-006 | APB address, write data and read data shall carry the codes of section 6.5 (SM-06). An access with a wrong code shall end with PSLVERR and change nothing. The read code shall not be made from `o_prdata_apb`, and its selection shall be separate from the read data selection. | HSR-07 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
@@ -748,7 +749,7 @@ The clock target is 600 MHz (DEC-045). Minimum pulse width, DMA service latency,
 | DMA throughput | TBD after bus clocks, service latency, and target event rate are provided | DMA simulation |
 | Area and power | TBD | Synthesis and power analysis |
 
-With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and the area grows by about 94 % (value 1) or 105 % (value 2), measured in a netlist of generic gates (`safety/`, section 9). The compare and code logic shall not add levels to a functional path, except the safe level selection in front of the pins; an estimate with generic two-input gates (2026-12-26, no cell library) gives a longest path of 16 levels with value 0, which is the guide for 600 MHz. It gives 21 levels with value 1 and 20 with value 2; 147 and 115 path ends are above 16. The longest of them is the code check of the request in front of the register block. A separate clock for this check would need a second wait state, which this version does not have. **600 MHz is therefore not shown for the safety builds** and needs synthesis and timing analysis. The same estimate gives about 32 200, 66 900 and 68 200 cells for values 0, 1 and 2.
+With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and the area grows by about 95 % (value 1) or 105 % (value 2), measured in a netlist of generic gates (`safety/`, section 9). The compare and code logic shall not add levels to a functional path, except the safe level selection in front of the pins; an estimate with generic two-input gates (2026-12-26, no cell library) gives a longest path of 16 levels with value 0, which is the guide for 600 MHz. For v0.24 it gives 19 levels with value 1 and 20 with value 2; 112 and 118 path ends are above 16. Such an estimate moves by one or two levels from run to run. The longest paths are the read code output and the code check of the request in front of the register block. A separate clock for this check would need a second wait state, which this version does not have. **600 MHz is therefore not shown for the safety builds** and needs synthesis and timing analysis. The same estimate gives about 32 200, 66 300 and 69 100 cells for values 0, 1 and 2.
 
 No PPA sign-off claim is made. Clock gating shall not suppress required capture sampling or strand an outstanding DMA request.
 
@@ -805,7 +806,7 @@ The structural decomposition and module/port plan were approved by the designer 
 |---|---|---|---|
 | `m_vlsit_timer_bus_edc` | `u_bus_edc` | Request flops, code check, access sequence, output of the read code (SM-06) | 1, 2 |
 | `m_vlsit_timer_read_code` | `u_read_code` | Read code at the source of the word, with its own address decode (SM-06) | 1, 2 |
-| `m_vlsit_timer_csr_edc` | `u_csr_edc` | Code store with its own write selection, and the check of each register (SM-02) | 1, 2 |
+| `m_vlsit_timer_csr_edc` | `u_csr_edc` | Code store with its own write selection, the check of each register, and the check of the write event (SM-02) | 1, 2 |
 | `m_vlsit_timer_rec_gen` | `u_rec_crc_gen` | Record codes and sequence counts at the source (SM-03) | 1, 2 |
 | `m_vlsit_timer_rec_mem` | `u_code_mem` | Storage of the record codes, a second instance of the record storage (SM-03) | 1, 2 |
 | `m_vlsit_timer_rec_chk` | `u_rec_crc_chk` | Record check before use (SM-03) | 1, 2 |
@@ -861,7 +862,7 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | TEST-023 | SAFE-001, SAFE-013 | With value 0 run the full regression beside the v0.22 RTL and compare all outputs; read 0x0190 to 0x01AC as 0. Read `tmr_safe_cap` for 1 and 2. Elaborate the illegal values | Regression, equivalence, elaboration |
 | TEST-024 | SAFE-012 | Full regression of the ASIL B and ASIL D builds, with legal codes on every access; no alarm bit is ever set | Regression |
 | TEST-025 | SAFE-002, SAFE-009 | Flip flops of the main logic and of the copy; each difference at a compared output raises the alarm, and the pins are at the safe level within 10 cycles | Fault injection |
-| TEST-026 | SAFE-003 | Flip each register and code bit. Force each write selection of the CSR: a word in a wrong register raises `cfg_edc`; count wrong and lost writes separately. Hardware clears of `load`, `cap_clr` and `cmp_clr` raise no alarm. Reserved bits written as 1 raise no alarm | Fault injection and directed simulation |
+| TEST-026 | SAFE-003 | Flip each register and code bit. Force each write selection of the CSR: a word in a wrong register raises `cfg_edc`; count wrong and lost writes separately. Hardware clears of `load`, `cap_clr` and `cmp_clr` raise no alarm. Reserved bits written as 1 raise no alarm. Force the write event off, each of its address bits, and an event without a write: each raises `cfg_edc` while register and code are right. Writes that the register block ignores or rejects raise no alarm | Fault injection and directed simulation |
 | TEST-027 | SAFE-004 | Flip storage, pointer and tag bits; drop, repeat and swap records; no wrong record without PSLVERR or a refused batch; recovery by `cap_clr` and `cmp_clr` | Fault injection |
 | TEST-028 | SAFE-005 | Hold back PREADY of the inner target and the DMA ack of each group, also of both groups together; check the limit, the reset value and the value 0 | Directed simulation |
 | TEST-029 | SAFE-006 | Wrong code on address, write data and strobes: PSLVERR and no side effect, also at 0x0200 and 0x0204. An independent model checks the read code of every register | Directed simulation, fault injection |
@@ -876,7 +877,7 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | TEST-023 | Regression and comparison with v0.22 for value 0; `tmr_safe_cap`; values 3, and 1 or 2 with `PARA_ASYNC` 1, stop the elaboration | — |
 | TEST-024 | Regression of five safety builds, and random legal traffic | — |
 | TEST-025 | 11 directed faults in the ASIL B set, 17 in the ASIL D set; each gives its alarm | Fault campaign over all flops |
-| TEST-026 | One bit of each of the 69 codes, four register bits, one lost write, two words in a wrong register | Fault campaign over all register bits and write selections |
+| TEST-026 | One bit of each of the 69 codes, four register bits, one lost write, two words in a wrong register; one lost write event, each of its 16 address bits, one event without a write; ignored and rejected writes at all 128 word addresses | Fault campaign over all register bits and write selections |
 | TEST-027 | Value, tag and code bit of a capture record, lost record, wrong queue head, four faults of a compare record, recovery of both paths | Repeated and swapped records |
 | TEST-028 | All | — |
 | TEST-029 | All, with one wrong bit at each position of both codes | — |
@@ -991,12 +992,12 @@ Redundant logic only helps if it is still there after synthesis and layout. With
 
 ### 18.2 Safety mechanisms in the IP
 
-`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (version 0.4) is written from the RTL, with block sizes measured in a netlist of generic gates.
+`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (now version 0.5) is written from the RTL, with block sizes measured in a netlist of generic gates.
 
 | Mechanism | 0 | 1 | 2 | What it does | Alarm bit | Reaction besides alarm and safe pins |
 |---|---|---|---|---|---|---|
 | SM-01 | | ✓ | ✓ | Lockstep of the timing core and the raw interrupt flags | `dcls_core` | None |
-| SM-02 | | ✓ | ✓ | CRC-8 of each configuration register with its address, checked every clock | `cfg_edc` | None |
+| SM-02 | | ✓ | ✓ | CRC-8 of each configuration register with its address, and compare of the write event for the timing cores, both checked every clock | `cfg_edc` | None |
 | SM-03 | | ✓ | ✓ | CRC-8 with sequence count on each record | `rec_cap`, `rec_cmp` | PSLVERR, or batch refused |
 | SM-04 | | | ✓ | Lockstep of APB decode, FIFO, arbiter, DMA control and stream bridge | `dcls_ctrl` | PSLVERR for an open access |
 | SM-05 | | ✓ | ✓ | Watchdogs of APB accesses and DMA handshakes | `wdt_apb`, `wdt_dma` | PSLVERR (APB) |
@@ -1018,6 +1019,7 @@ The copy gets every input and its reset release 2 cycles after the main logic, a
 - Every register with an `rw` field has a code, 69 registers. `tmr_cap_pop`, `tmr_err_key` and `tmr_err_inj` have none, because hardware clears them. The W1C flags are in SM-01 or in `u_fault`.
 - The code is made from the request flops of `u_bus_edc`, after their check. It is stored with a write selection of its own, separate from the one in the generated CSR.
 - The check of each register uses the fixed address of that register. **A word that the CSR writes to a wrong register therefore raises `cfg_edc`, even when the code went the same wrong way (REC-12).** All register addresses give different codes.
+- **Write event (REC-13).** `o_reg_wr_en` and `o_reg_wr_addr` of the register block tell both timing cores which word is new, so the lockstep cannot see an error in them. `u_csr_edc` makes the same event again from the checked request and from its own list of the 76 word addresses with a writable field. It compares the enable and all 16 address bits in every clock. A lost event, a wrong address and an event without a write therefore raise `cfg_edc`. Both events pass a flip-flop before the compare, so that the compare is not in the longest path; the alarm bit comes one clock later than for a register word. A write to a read-only or unmapped address, a wrong alignment and a missing byte strobe give no event on either side and no alarm.
 - When hardware clears `load`, `cap_clr` or `cmp_clr`, only the part of that bit is taken out of the code. The code is never made again from the register output, because that would hide an earlier upset.
 - Errors of 1, 2 or 3 bits in a word and its code are always found; other errors escape with a chance of about 1 in 256.
 - A write that is lost before both selections stays undetected. Software finds it when it reads the register back (section 11.2).
@@ -1048,6 +1050,7 @@ Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactl
 |---|---|---|---|
 | `dcls_core` | 0 timer pins, 1 capture record, 2 PWM-input result, 3 count and status, 4 raw interrupt flags and `o_irq_timer` | One comparator input of the group is inverted for one clock | Alarm bit |
 | `cfg_edc` | Register offset / 4 of a register with a code | One code bit is inverted at the check for one clock | Alarm bit |
+| `cfg_edc` | 0x6A (word address of `tmr_err_inj`) | The second write event is inverted at its compare for one clock | Alarm bit |
 | `rec_cap`, `rec_cmp` | 0 | The free checker gets one test record of zeros with a wrong code bit. No capture edge and no DMA transfer is needed | Alarm bit |
 | `dcls_ctrl` | 0 APB, 1 FIFO and arbiter, 2 DMA control, 3 stream bridge | As `dcls_core` | Alarm bit |
 | `wdt_apb` | 0 | The next APB access starts with an expired limit; software reads `tmr_version` | PSLVERR for that read, alarm bit |
@@ -1181,6 +1184,7 @@ Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactl
 | DEC-051 | Decision | Reset value of both watchdog limits: 3 000 000 cycles, 5 ms at 600 MHz. | User approved 2026-12-26 |
 | DEC-052 | Decision | Names and split of the safety modules in section 14.2. | User approved 2026-12-26 |
 | DEC-053 | Implementation | The RTL is split into timing core, control logic, storage and register block, because a lockstep copy needs a region with one clock and no storage or synchronizer inside. `m_vlsit_timer_capture_fifo` and `m_vlsit_timer_record_fifo` became `m_vlsit_timer_fifo_ctrl` and `m_vlsit_timer_rec_mem`. SM-03 and SM-06 use the helper modules of section 14.2. The read code selects the word with its own address decode and then uses one CRC tree, not one tree for each status word, to save area. A difference in the control lockstep ends only the access that is open when `dcls_ctrl` is latched; later accesses run, so that software can read `tmr_alm`. | User approved 2026-12-27 |
+| DEC-054 | Implementation | Question: how is a lost or wrong write event between the register block and the timing cores found (REC-13)? The event is made a second time in `u_csr_edc` and compared there; a difference raises `cfg_edc`. The other way was to feed the lockstep copy from the second event: it needs no comparator, but it finds an error only when the pins or flags differ, which can be much later. The check has its own injection index 0x6A. The alarm bit, the registers and `tmr_version` do not change. | User asked for the fix on 2026-12-27; details proposed, approval pending |
 | ASM-APP-001 | Assumption | Section 1.4 uses representative application examples and numeric settings from commercial MCU manuals, plus arithmetic explicitly identified as calculated. These examples explain purpose and benefit only; they are not new workload limits, timing guarantees, or target-product requirements. Timeout examples use three times the cited reference period solely to show how a system may choose a threshold. | Recorded 2026-11-01 |
 | TBD-DMA-1 | Resolved | Each accepted request is one independent burst on a 4-phase level req/ack pair; a valid ack releases/commits exactly the reserved record count; an invalid or spurious ack raises `dperr`, has no pop/commit side effect and holds the group until the CSR clear; the clear drops req, discards endpoint queue/reservation/staging state, waits for FIFO reset-busy completion and loads 0 into the clear bit | DEC-030, DEC-040, REQ-DMA-008 |
 | TBD-DMA-4 | Resolved | Round-robin capture arbitration; capture tag `[2:0]` channel and `[4:3]` edge (`00` rise, `01` fall); compare tag `[2:0]` channel and `[4:3]` target (`00` channel compare/PWM, `01` PERIOD, `10` prescaler, `11` one-pulse width); global channel ID is zero; invalid tags/values do not commit | DMA records |

@@ -57,10 +57,11 @@ module m_vlsit_timer_err_inj #(
   input  wire         i_cap_done
 );
 
-  // Constant: one bit for each word address that has a register with a stored code
+  // Constant: one bit for each word address that has a register with a stored code, and bit 106
+  // (tmr_err_inj) for the check of the write event
   logic [127:0] w_cfg_words;
   // One bit for each word address
-  assign w_cfg_words = 128'h000001c01fffe0000ffffb303fffffdf;
+  assign w_cfg_words = 128'h000005c01fffe0000ffffb303fffffdf;
 
   // Request check
   logic reg_wr_inj;

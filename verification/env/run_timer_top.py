@@ -16,7 +16,8 @@ from pathlib import Path
 
 # Icarus can force nets only, not variables with a continuous driver. The safety builds use a copy
 # of these files in the work folder, in which the listed signals are declared as nets.
-NETS = {"m_vlsit_timer.sv": ["w_csr_pready", "w_csr_prdata", "w_alm_set", "w_queue_code"],
+NETS = {"m_vlsit_timer.sv": ["w_csr_pready", "w_csr_prdata", "w_alm_set", "w_queue_code",
+                               "w_reg_wr_en", "w_reg_wr_addr"],
         "m_vlsit_timer_csr_edc.sv": ["w_wr_sel"], "m_vlsit_timer_cap_dup.sv": ["w_dup_sync"],
         "m_vlsit_timer_ctrl.sv": ["o_csr_psel"], "m_vlsit_timer_pin_sync.sv": ["o_capture_sync"],
         "m_vlsit_csr_timer.sv": ["w_we_tmr_period", "w_we_tmr_ch0_cmp"]}
