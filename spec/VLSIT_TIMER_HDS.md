@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "TIMER-IP-SPEC"
 title: "Configurable Multi-Channel Timer with Input Capture, Output Compare, PWM, and DMA Design Specification"
 ip_name: "m_vlsit_timer"
-version: "0.26"
+version: "0.27"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -42,6 +42,7 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.24 | 2026-12-27 | The safety builds check the write event that the register block gives to the timing cores (REC-13): extended REQ-SAFE-003, SM-02 (18.2), index 0x6A of `cfg_edc` (18.4), TEST-026 and TEST-032; added DEC-054. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 | 0.25 | 2026-12-29 | Smaller safety builds. Registers that a configuration does not use have no storage and read 0 (REC-09, new CSR workbook v0.22 with the same register addresses). `cfg_edc` checks one register in each clock (REC-15). The read code of the capture queue head comes from the word in front of the valid gates (REC-14). The PERIOD stage has no unused active value (REC-10). Changed REQ-SAFE-003, REQ-PARAM-001, 11.1, 11.3, 18.2, 18.4, TEST-026, TEST-027, TEST-029 and TEST-032; added DEC-055 to DEC-058. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 | 0.26 | 2026-12-29 | Two paths of the safety builds are shorter; no register, port or alarm changes. Each word of the capture queue head has a code tree of its own, and the valid flag selects the finished code. An injected register error acts at the compare and not at the selection of the register. Added DEC-059. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
+| 0.27 | 2026-12-29 | Constraint file and timing estimate only; the RTL does not change. The paths from the APB address and select to the APB response have two clocks (DEC-060). A timing estimate with OpenSTA replaces the count of logic levels in section 13. |
 
 > **State of the RTL.** The RTL in `rtl/` contains everything that this document marks with `PARA_ASIL_TARGET` 1 or 2. `tmr_version` reports 0.23.0.
 
@@ -747,13 +748,27 @@ The clock target is 600 MHz (DEC-045). Minimum pulse width, DMA service latency,
 
 | Metric | Target | Method |
 |---|---|---|
-| Timer-core frequency | 600 MHz; not yet confirmed by synthesis or STA | STA |
+| Timer-core frequency | 600 MHz; met in an estimate with a generated library, not confirmed by sign-off STA | STA |
 | Minimum capture pulse width | Based on synchronizer, divider, and N | Timing/simulation |
 | Capture service tolerance | Four queued events per channel | Backpressure stress |
 | DMA throughput | TBD after bus clocks, service latency, and target event rate are provided | DMA simulation |
 | Area and power | TBD | Synthesis and power analysis |
 
-With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and the number of cells grows by about 60 % (value 1) or 69 % (value 2) compared with value 0, measured in a flat netlist of generic gates. The compare and code logic shall not add levels to a functional path, except the safe level selection in front of the pins; an estimate with generic two-input gates (2026-12-26, no cell library) gives a longest path of 16 levels with value 0, which is the guide for 600 MHz. For v0.26 it gives 19 levels with value 1 and 20 with value 2; 58 and 122 path ends are above 16 (v0.25: 21 and 23 levels, 100 and 129 path ends). Such an estimate moves by one or two levels from run to run. The longest paths are the read code output and, with value 2, also the code check of the request in front of the register block. A separate clock for this check would need a second wait state, which this version does not have. **600 MHz is therefore not shown for the safety builds** and needs synthesis and timing analysis. The same estimate gives about 32 200, 51 700 and 54 400 cells for values 0, 1 and 2 (v0.24: 32 200, 66 300 and 69 100).
+With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and the number of cells grows by about 60 % (value 1) or 69 % (value 2) compared with value 0, measured in a flat netlist of generic gates. The compare and code logic shall not add levels to a functional path, except the safe level selection in front of the pins. The timing estimate is in the table below. A flat netlist of generic gates has about 32 200, 51 700 and 54 400 cells for values 0, 1 and 2 (v0.24: 32 200, 66 300 and 69 100).
+
+**Timing estimate (2026-12-29).** OpenSTA with `sdc/m_vlsit_timer.sdc`, one clock (`PARA_ASYNC` 0), 32-bit counter, 4 capture inputs, 4 outputs, and a generated library with a delay of 10 ps for an inverter with a fanout of 4 (FO4). There are no wires, corners or clock uncertainty, so this is not sign-off. The mapping alone can move a path by about 10 FO4.
+
+| Path | Time for the IP | `PARA_ASIL_TARGET` 0 | 1 | 2 |
+|---|---|---|---|---|
+| Flop to flop, with setup time | 1.667 ns | 39 FO4 | 48 FO4 | 48 FO4 |
+| Flop to APB response outputs | 0.667 ns | 25 FO4 | 41 FO4 | 42 FO4 |
+| Slack of the worst path, FO4 = 10 ps | - | 0.416 ns | 0.262 ns | 0.245 ns |
+| Largest FO4 delay for 600 MHz, no margin | - | 26 ps | 16 ps | 15 ps |
+
+- **600 MHz is met in this estimate for all three values.** A process with FO4 = F ps needs F times the FO4 length, plus a margin for wires, corners and clock uncertainty.
+- The APB response outputs set the limit of the safety builds, because the constraints keep 60 % of the period for logic outside the IP. With value 1 the longest path starts at the read index of the capture burst. This flop drives 90 gates, which takes 0.187 ns of 0.405 ns. The estimate does not resize or copy flops; a synthesis tool can.
+- With value 0, `i_paddr_apb` and `i_psel_apb` reach the APB response outputs without a flop. APB holds them for the SETUP and the ACCESS phase, so the constraint file gives these paths two clocks (DEC-060). In a simulation with this selection one clock late, all six configurations with value 0 pass (189 pass, 0 fail, 63 not applicable); with two clocks late, tests fail.
+- `PARA_ASYNC` 1 was not timed.
 
 No PPA sign-off claim is made. Clock gating shall not suppress required capture sampling or strand an outstanding DMA request.
 
@@ -793,7 +808,7 @@ Follow VLSIT RTL Design Rules v2 and IEEE 1800-2017 synthesizable subset. Naming
 | `m_vlsit_afifo_cell_sync` | Reused two-stage synchronizer for each asynchronous capture input and each APB/timer request or acknowledgement toggle crossing |
 | `m_vlsit_rst_sync` | Reused asynchronous-assert/synchronous-release reset synchronizer per clock domain |
 
-The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.26 on 2026-12-29:
+The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.27 on 2026-12-29:
 
 | Check | Result |
 |---|---|
@@ -802,7 +817,8 @@ The structural decomposition and module/port plan were approved by the designer 
 | Top-level simulation, eleven configurations | 394 runs pass, 0 fail, 68 not applicable |
 | Side-by-side simulation of `PARA_ASIL_TARGET` 0 with the v0.22 RTL, four configurations, three random seeds each | 0 differences in 12 runs |
 | Registers without a load, eight parameter sets with values 0, 1 and 2 | 0 findings |
-| CDC, RDC, formal property check, synthesis, STA, coverage | Not run |
+| Timing estimate with a generated library, `PARA_ASYNC` 0 | 600 MHz met for `PARA_ASIL_TARGET` 0, 1 and 2 (section 13) |
+| CDC, RDC, formal property check, synthesis with a real library, sign-off STA, coverage | Not run |
 
 **Modules of the safety builds (DEC-052, DEC-053).** They are not instantiated with `PARA_ASIL_TARGET` 0.
 
@@ -933,7 +949,7 @@ The coverage values in `safety/` stay estimates until a fault campaign on the ne
 
 ### 17.1 Timing constraints and budgets
 
-The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_timer.sdc` is a constraint template: its default clock period is 1.667 ns, the SoC can set other periods and the IO budget, and the file gives the limits for the clock crossings. The template was not run in a timing tool.
+The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_timer.sdc` is a constraint template: its default clock period is 1.667 ns, the SoC can set other periods and the IO budget, and the file gives the limits for the clock crossings. It was run in OpenSTA for one clock only, as an estimate (section 13); the clock crossings of `PARA_ASYNC` 1 were not run.
 
 #### 17.1.1 Clock and analysis scenarios
 
@@ -996,7 +1012,7 @@ Redundant logic only helps if it is still there after synthesis and layout. With
 
 ### 18.2 Safety mechanisms in the IP
 
-`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (now version 0.7) is written from the RTL, with block sizes measured in a netlist of generic gates.
+`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (now version 0.8) is written from the RTL, with block sizes measured in a netlist of generic gates.
 
 | Mechanism | 0 | 1 | 2 | What it does | Alarm bit | Reaction besides alarm and safe pins |
 |---|---|---|---|---|---|---|
@@ -1195,6 +1211,7 @@ Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactl
 | DEC-057 | Implementation | The read code of the capture queue head is made in front of the valid gates, with its own selection by address (REC-14). | User asked for the change on 2026-12-29 and approved the details on 2026-12-29 |
 | DEC-058 | Implementation | `m_vlsit_timer_timing_stage` has the parameter `PARA_ACTIVE_EN`. The PERIOD stage uses 0, because the counter holds the active PERIOD itself (REC-10). No output changes. | User asked for the change on 2026-12-29 and approved the details on 2026-12-29 |
 | DEC-059 | Implementation | Question: how do the two longest new paths of the ASIL B build become shorter? The code of each queue head word is made first, and the late valid flag selects the finished code; the result is the same bit by bit. The index of an error injection into `cfg_edc` is compared with the stored address of the register that is compared now, not with the output of the selection of 69 registers; the alarm comes in the same clock, and the request ends one clock later. A pipeline stage in front of the read code was not used, because it needs a second wait state. | User asked for the change on 2026-12-29; details approved by the user on 2026-12-29 |
+| DEC-060 | Constraint | Question: how many clocks have the paths from `i_paddr_apb` and `i_psel_apb` to the APB response outputs, which have no flop with `PARA_ASIL_TARGET` 0? Two clocks: APB holds both signals from the SETUP phase, and the manager reads the response in the ACCESS phase. Paths from these ports to flops keep one clock. | User approved 2026-12-29 |
 | ASM-APP-001 | Assumption | Section 1.4 uses representative application examples and numeric settings from commercial MCU manuals, plus arithmetic explicitly identified as calculated. These examples explain purpose and benefit only; they are not new workload limits, timing guarantees, or target-product requirements. Timeout examples use three times the cited reference period solely to show how a system may choose a threshold. | Recorded 2026-11-01 |
 | TBD-DMA-1 | Resolved | Each accepted request is one independent burst on a 4-phase level req/ack pair; a valid ack releases/commits exactly the reserved record count; an invalid or spurious ack raises `dperr`, has no pop/commit side effect and holds the group until the CSR clear; the clear drops req, discards endpoint queue/reservation/staging state, waits for FIFO reset-busy completion and loads 0 into the clear bit | DEC-030, DEC-040, REQ-DMA-008 |
 | TBD-DMA-4 | Resolved | Round-robin capture arbitration; capture tag `[2:0]` channel and `[4:3]` edge (`00` rise, `01` fall); compare tag `[2:0]` channel and `[4:3]` target (`00` channel compare/PWM, `01` PERIOD, `10` prescaler, `11` one-pulse width); global channel ID is zero; invalid tags/values do not commit | DMA records |

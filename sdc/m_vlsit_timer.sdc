@@ -1,7 +1,7 @@
 # Project      : Timer IP
 # Author       : Nguyen Quan (user)
 # Date         : 2026-12-24
-# Description  : Constraint template of m_vlsit_timer (specification v0.23).
+# Description  : Constraint template of m_vlsit_timer (specification v0.27).
 #
 # The clock target is 600 MHz. Times are in ns. Set TIMER_ASYNC before you source this file;
 # set the other variables only to change their defaults.
@@ -9,7 +9,8 @@
 #   APB_PERIOD       period of i_clk_apb; default 1.667
 #   TIMER_PERIOD     period of i_clk_timer (used only when TIMER_ASYNC is 1); default 1.667
 #   IO_FRACTION      part of the period used outside the IP; default 0.6
-# This file was not run in a timing tool. Check that every get_cells call finds its registers
+# This file was run in OpenSTA for TIMER_ASYNC 0 only, with a generated library (specification 13).
+# The clock crossings of TIMER_ASYNC 1 were not run. Check that every get_cells call finds its registers
 # after synthesis, because a tool can rename or merge them.
 
 if {![info exists TIMER_ASYNC]} { error "Set TIMER_ASYNC to 0 or 1" }
@@ -37,6 +38,14 @@ set_input_delay  [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_in
 set_output_delay [expr {$IO_FRACTION * $APB_PERIOD}] -clock CLK_APB $apb_out
 set_input_delay  [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {i_dma_cap_ack i_dma_cmp_ack}]
 set_output_delay [expr {$IO_FRACTION * $tmr_per}] -clock $tmr_clk [get_ports {o_dma_cap_req o_dma_cmp_req o_irq_timer o_timer_ch[*] o_safety_alarm_p o_safety_alarm_n}]
+# Address and select choose the block that answers, without a flop when PARA_ASIL_TARGET is 0. APB
+# holds them from the SETUP phase to the end of the transfer, and the manager reads the response in
+# the ACCESS phase only, so these paths have two clocks. PENABLE has no such path. Paths from the
+# same ports to flops keep one clock. With PARA_ASIL_TARGET 1 or 2 no such path exists.
+set apb_held [get_ports {i_psel_apb i_paddr_apb[*]}]
+set apb_resp [get_ports {o_pready_apb o_prdata_apb[*] o_pslverr_apb}]
+set_multicycle_path 2 -setup -from $apb_held -to $apb_resp
+set_multicycle_path 1 -hold  -from $apb_held -to $apb_resp
 # Observation outputs for the clock and reset monitors of the SoC: no timing relation to the clocks.
 set_false_path -to [get_ports {o_clk_timer_mon o_rst_n_apb_mon o_rst_n_timer_mon}]
 

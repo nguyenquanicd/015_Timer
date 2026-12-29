@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.7 / 2026-12-29 |
+| Version / date | 0.8 / 2026-12-29 |
 | Target | ASIL B |
-| Source specification | VLSIT_TIMER_HDS.md 0.26 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 and shorter paths (specification v0.26), PARA_ASIL_TARGET 1 |
+| Source specification | VLSIT_TIMER_HDS.md 0.27 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 and shorter paths (specification v0.27), PARA_ASIL_TARGET 1 |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-2A ASIL B set |
 | Result | PASS (estimate), score 93.7 |
@@ -18,7 +18,7 @@
 
 ## Tóm tắt tiếng Việt (Vietnamese summary)
 
-**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.26:**
+**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.27:**
 
 | Cấu hình | Nội dung | ASIL B | ASIL D |
 |---|---|---|---|
@@ -29,7 +29,9 @@
 
 Số phần trăm là SPFM của lỗi vĩnh viễn, lấy ở mục tiêu an toàn (SG) yếu nhất. Báo cáo này xét mục tiêu ASIL B, tức `PARA_ASIL_TARGET` = 1, cấu hình CFG-2A.
 
-**Thay đổi chính của bản 0.7:** hai đường logic dài của RTL được rút ngắn; các chỉ số an toàn gần như không đổi.
+**Thay đổi chính của bản 0.8:** chỉ cập nhật ước lượng timing (OI-08); RTL và các chỉ số an toàn không đổi.
+
+**Bản 0.7:** hai đường logic dài của RTL được rút ngắn; các chỉ số an toàn gần như không đổi.
 
 **Bản 0.6:** RTL có bốn cải tiến REC-09, REC-10, REC-14 và REC-15. Diện tích hai cấu hình an toàn giảm khoảng 20 %. Kích thước khối và tỉ lệ các kiểu lỗi được đo lại.
 
@@ -46,7 +48,7 @@ Công cụ tính điểm giờ xét từng mục tiêu an toàn riêng. Vì vậ
 1. Tỉ lệ lỗi là số giữ chỗ; độ bao phủ lấy từ tài liệu và lập luận. Cần dữ liệu của nhà máy và chiến dịch tiêm lỗi.
 2. Nếu chỉ tính logic chức năng đang dùng (đếm chặt), CFG-3 đạt 99,1 %, chỉ hơn ngưỡng 99 % một chút. CFG-2A đạt 91,9 %, trên ngưỡng 90 % (mục 8).
 3. Trong netlist phẳng, số cell tăng khoảng 60 % (ASIL B) và 69 % (ASIL D) so với giá trị 0, vẫn cao hơn nhiều so với giới hạn giả định 35 %.
-4. Chưa chứng minh được 600 MHz cho hai cấu hình an toàn (OI-08). Đường dài nhất theo ước lượng là 19 mức logic (ASIL B) và 20 (ASIL D); mức hướng dẫn là 16.
+4. 600 MHz mới chỉ đạt trong ước lượng với thư viện tự sinh và một clock (OI-08), chưa phải sign-off. Slack nhỏ nhất là 0,262 ns (ASIL B) và 0,245 ns (ASIL D) khi FO4 = 10 ps, ở các ngõ ra đọc APB.
 
 ## 1. Scope and element description
 
@@ -62,7 +64,11 @@ Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration.
 
 Values 1 and 2 are different designs, so each has its own scan of the RTL, its own sizes and its own report. This file reports target ASIL B, value 1, configuration CFG-2A.
 
-Changes from version 0.6:
+Changes from version 0.7:
+
+- A timing estimate with OpenSTA replaces the count of logic levels in OI-08. The RTL, the failure modes and all scores are unchanged.
+
+Changes from version 0.6 to 0.7:
 
 - Two paths of the safety builds are shorter. Each word of the queue head has a code tree of its own, and the valid flag selects the finished code (REC-14). An injected register error acts at the compare (REC-15). The function of the read code is proven equal for 32 and 64 bits.
 - The estimate of the longest path is 19 logic levels for ASIL B and 20 for ASIL D, as in version 0.5.
@@ -863,7 +869,7 @@ The coverage counts detected faults against all dangerous faults; safe faults ar
 | OI-05 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-06 | The SPFM counts the hardware of the mechanisms and the safe faults of unused registers in the total, as the method allows. Both raise the result. Section 8 gives the strict count. | safety manager | by the strict count the ASIL D set is only about 0.14 points above 99 % |
 | OI-07 | The safety hardware is larger than the function allows for by the assumed limit: 60 % more cells for ASIL B and 69 % for ASIL D than with value 0. | designer | far above the assumed area limit of 35 %, also after REC-09 and REC-15 |
-| OI-08 | The timing estimate with generic gates gives 19 logic levels for the ASIL B build and 20 for ASIL D, the same as in version 0.5; the guide for 600 MHz is 16. | designer | 600 MHz is not shown for the safety builds; synthesis and timing analysis needed |
+| OI-08 | A timing estimate with a generated library (inverter delay FO4 = 10 ps, one clock, no wires or corners) meets 600 MHz with a slack of 0.262 ns for ASIL B and 0.245 ns for ASIL D. The APB read outputs set the limit. PARA_ASYNC 1 was not timed. | designer | 600 MHz is an estimate only for the safety builds; sign-off synthesis and timing analysis needed |
 | OI-09 | Half of the write decode faults are taken as wrong register and half as lost write. The same split is used for early and missing PREADY and for the DMA request. | designer | no effect on the write decode, because SM-02 finds both cases; small effect on the other two |
 | OI-10 | The sizes come from a netlist with generic gates, not from a cell library. The shares of the failure modes are measured in the same netlist by the output that the logic feeds. | designer | repeat with the netlist of the target library |
 | OI-11 | The model uses the older schema of the analysis tool. The tool asks for more data: failure modes at the ports, a split of responsibilities, more classes in the analysis of dependent failures, and methods and samples of the fault campaign. | safety manager | warnings only; the scores do not change, but an assessor will ask for this data |
