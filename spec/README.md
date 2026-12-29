@@ -12,8 +12,9 @@ README này dẫn tới các tài liệu đặc tả chính và giải thích ch
 
 ## CSR and register artifacts / Tài liệu CSR và thanh ghi
 
-- [m_timer_CSR_async_v0.21.xlsx](m_timer_CSR_async_v0.21.xlsx) — Editable CSR/register map workbook with the safety registers; source of the present CSR RTL. / Workbook CSR/bản đồ thanh ghi có thể chỉnh sửa, có các thanh ghi an toàn; nguồn của RTL CSR hiện tại.
-- [m_timer_CSR_async_v0.20.xlsx](m_timer_CSR_async_v0.20.xlsx) — Previous version, before the safety registers. / Phiên bản trước, chưa có các thanh ghi an toàn.
+- [m_timer_CSR_async_v0.22.xlsx](m_timer_CSR_async_v0.22.xlsx) — Editable CSR/register map workbook with one row for each group of equal channel registers; source of the present CSR RTL. / Workbook CSR/bản đồ thanh ghi có thể chỉnh sửa, mỗi nhóm thanh ghi giống nhau của các kênh là một dòng; nguồn của RTL CSR hiện tại.
+- [m_timer_CSR_async_v0.21.xlsx](m_timer_CSR_async_v0.21.xlsx) — Previous version with the same registers, one row for each register. / Phiên bản trước với cùng các thanh ghi, mỗi thanh ghi một dòng.
+- [m_timer_CSR_async_v0.20.xlsx](m_timer_CSR_async_v0.20.xlsx) — Older version, before the safety registers. / Phiên bản cũ hơn, chưa có các thanh ghi an toàn.
 - [csr/CSR_GENERATED.md](csr/CSR_GENERATED.md) — CSR/register description or source artifact. / Mô tả hoặc tệp nguồn CSR/thanh ghi.
 
 ## Block diagrams and key figures / Sơ đồ khối và hình chính

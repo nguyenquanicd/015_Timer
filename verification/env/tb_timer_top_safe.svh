@@ -17,6 +17,16 @@
     else if (i < 66) cfg_addr = 16'(16'h0134 + (i - 50) * 4);
     else             cfg_addr = 16'(16'h0198 + (i - 66) * 4);
   endfunction
+  // 1 for a register that the safety build does not have: a channel from the channel count on, or a
+  // high word with a 32-bit counter (REC-09). It reads 0 and ignores writes.
+  function automatic bit no_reg(input int i);
+    int ch, n;
+    n  = (TB_CAP > TB_OUT) ? TB_CAP : TB_OUT;
+    ch = (i >= 5 && i < 13) ? i - 5 : (i >= 13 && i < 29) ? (i - 13) / 2 :
+         (i >= 33 && i < 49) ? (i - 33) / 2 : (i >= 50 && i < 66) ? (i - 50) / 2 : 0;
+    no_reg = (ch >= n) || (TB_W == 32 && (i == 2 || (i >= 13 && i < 29 && i % 2 == 0) ||
+             (i >= 33 && i < 49 && i % 2 == 0) || (i >= 50 && i < 66 && i % 2 == 1)));
+  endfunction
 
   // Random legal traffic; every transfer has good codes, so no alarm may come.
   task automatic t_legal_random(input int n_acc, input int dseed);
@@ -86,8 +96,33 @@
   `define CTRL_CSR dut.u_csr_map.u_timer_csr
   logic [2207:0] fi_v;
   logic [8:0]    fi_alm;
+  logic [5:0]    fi_tag;
+  logic [63:0]   fi_dat;
   // Inverts the bits M of flop P between two clock edges.
   `define FLIP(P, M) begin @(negedge clk_tmr); fi_v = '0; fi_v = P; fi_v = fi_v ^ (M); force P = fi_v; #0.5; release P; fi_placed++; end
+
+  // One register is checked in each clock: 69 clocks for all, three more to the alarm and its flag.
+  localparam int LP_SCAN = 76;
+  int   fi_scan_max = 0;
+  logic [6:0] fi_bad_ofs = '1;   // word address of the last register with a wrong code
+  int   fi_bad_n = 0;
+  always @(posedge clk_tmr)
+    if (rst_n_tmr && `SAFE_TOP.u_csr_edc.w_chk_code !== `SAFE_TOP.u_csr_edc.reg_chk_code) begin
+      fi_bad_ofs <= `SAFE_TOP.u_csr_edc.reg_chk_ofs; fi_bad_n <= fi_bad_n + 1;
+    end
+  // Inverts one bit of the stored code of register fi_code_idx.
+  int   fi_code_idx = 0;
+  event fi_code_go;
+  for (genvar g = 0; g < 69; g++) begin : gen_fi_code
+    if (!no_reg(g)) begin : gen_flip
+      logic [7:0] v;
+      always @(fi_code_go) if (fi_code_idx == g) begin
+        v = `SAFE_TOP.u_csr_edc.gen_reg_code[g].gen_store.reg_code ^ (8'd1 << (g % 8));
+        force `SAFE_TOP.u_csr_edc.gen_reg_code[g].gen_store.reg_code = v; #0.5;
+        release `SAFE_TOP.u_csr_edc.gen_reg_code[g].gen_store.reg_code; fi_placed++;
+      end
+    end
+  end
 
   // Waits for the alarm, checks both rails, the pin levels and the alarm bits.
   task automatic want_alarm(input logic [8:0] bits, input int max, input string msg, input bit exact = 1'b1);
@@ -96,6 +131,7 @@
     while (alarm_p !== 1'b1 && n < max) begin @(posedge clk_tmr); #0.1; n++; end
     chk(alarm_p === 1'b1 && alarm_n === 1'b0, $sformatf("no alarm: %s", msg));
     if (alarm_p === 1'b1) fi_detected++;
+    if (bits == 9'h002 && n > fi_scan_max) fi_scan_max = n;
     @(posedge clk_tmr); #0.1;
     chk(tch === LP_SAFE[TB_OUT-1:0], $sformatf("pins %b not safe: %s", tch, msg));
     apb(1'b0, A_ALM, 32'd0);
@@ -148,7 +184,7 @@
 
   task automatic t_csr_faults();
     logic [31:0] v;
-    int lost, wrong;
+    int lost, wrong, lost_n;
     lost = 0; wrong = 0;
     // Fault-free part first: hardware clears, reserved bits, and a read of every register.
     for (int i = 0; i < 10; i++) begin
@@ -158,6 +194,7 @@
     end
     for (int i = 0; i < 66; i++) begin
       wr(cfg_addr(i), 32'hffff_ffff); rdc(cfg_addr(i));
+      chk((rd == 32'd0) == no_reg(i) || i == 0 || i == 4, $sformatf("register %0d reads %h", i, rd));
       wr(cfg_addr(i), 32'h0000_0000); rdc(cfg_addr(i));
     end
     // Writes that the register block takes, rejects or ignores: every word address, also with a
@@ -169,45 +206,50 @@
     end
     wr(A_WAPB, 32'hffff_ffff); wr(A_WDMA, 32'hffff_ffff);
     wr(A_SLVL, 32'hffff_ff00 | LP_SAFE);
-    tclk(10);
+    tclk(LP_SCAN);
     alarm_ok = 1'b1;
     // Every code in the store, one bit each.
     for (int i = 0; i < 69; i++) begin
+      if (no_reg(i)) continue;
       apb(1'b0, cfg_addr(i), 32'd0); v = rd;
-      `FLIP(`SAFE_TOP.u_csr_edc.reg_code, 2208'd1 << (8 * i + (i % 8)))
-      want_alarm(9'h002, 8, $sformatf("code of register %0d", i));
+      tclk(i * 7 % 69); @(negedge clk_tmr); fi_code_idx = i; ->fi_code_go; #0.5;
+      want_alarm(9'h002, LP_SCAN, $sformatf("code of register %0d", i));
+      chk({7'd0, fi_bad_ofs, 2'b00} == cfg_addr(i), $sformatf("wrong register reported for %0d", i));
       apb(1'b1, cfg_addr(i), v); clear_alarm($sformatf("code of register %0d", i));
     end
     // Register bits
-    `FLIP(`CTRL_CSR.reg_tmr_period_period, 32'h0001_0000) want_alarm(9'h002, 8, "PERIOD bit"); wr(A_PER, 32'd0); clear_alarm("PERIOD bit");
-    `FLIP(`CTRL_CSR.reg_tmr_ch0_cfg_mode, 2) want_alarm(9'h002, 8, "mode bit"); wr(A_CFG0, 32'd0); clear_alarm("mode bit");
-    `FLIP(`CTRL_CSR.reg_tmr_safe_lvl_level, 8'h80) tclk(6);
+    `FLIP(`CTRL_CSR.reg_tmr_period_period, 32'h0001_0000) want_alarm(9'h002, LP_SCAN, "PERIOD bit"); wr(A_PER, 32'd0); clear_alarm("PERIOD bit");
+    `FLIP(`CTRL_CSR.reg_tmr_cfg_mode, 2) want_alarm(9'h002, LP_SCAN, "mode bit"); wr(A_CFG0, 32'd0); clear_alarm("mode bit");
+    `FLIP(`CTRL_CSR.reg_tmr_safe_lvl_level, 8'h80) tclk(LP_SCAN);
     apb(1'b0, A_ALM, 32'd0); chk(rd == 32'h002, "alarm for a bit of the safe levels");
     wr(A_SLVL, {24'd0, LP_SAFE}); clear_alarm("safe level bit");
     // Write selection of the CSR: a lost write, and a word that goes to a wrong register.
     force `CTRL_CSR.w_we_tmr_period = 1'b0; wr(A_PER, 32'h55); release `CTRL_CSR.w_we_tmr_period;
-    want_alarm(9'h002, 8, "lost write"); lost++; chk(`SAFE_TOP.u_csr_edc.reg_bad[1] === 1'b1, "code check of a lost write");
+    want_alarm(9'h002, LP_SCAN, "lost write"); lost++;
+    tclk(LP_SCAN);   // the write event check is faster than the scan
+    chk(fi_bad_ofs == 7'h01, $sformatf("code check of a lost write: word address %h", fi_bad_ofs));
     wr(A_PER, 32'h0); clear_alarm("lost write");
-    force `CTRL_CSR.w_we_tmr_period = 1'b0; force `CTRL_CSR.w_we_tmr_ch0_cmp = 1'b1;
+    force `CTRL_CSR.w_we_tmr_period = 1'b0; force `CTRL_CSR.w_we_tmr_cmp = 8'h01;
     @(posedge clk_apb); wr(A_PER, 32'h55);
-    release `CTRL_CSR.w_we_tmr_period; release `CTRL_CSR.w_we_tmr_ch0_cmp;
-    want_alarm(9'h002, 8, "word in a wrong register"); wrong++;
+    release `CTRL_CSR.w_we_tmr_period; release `CTRL_CSR.w_we_tmr_cmp;
+    want_alarm(9'h002, LP_SCAN, "word in a wrong register"); wrong++;
     wr(A_PER, 32'h0); wr(A_CMP0, 32'h0); clear_alarm("wrong register");
     // The code goes the same wrong way as the word: only the address in the code shows it (REC-12).
     force `CTRL_CSR.w_we_tmr_period = 1'b0; force `SAFE_TOP.u_csr_edc.w_wr_sel = 69'd1 << 13;
     @(posedge clk_apb);
     fork
       wr(A_PER, 32'h77);
-      begin repeat (3) @(posedge clk_apb); #0.1 force `CTRL_CSR.w_we_tmr_ch0_cmp = 1'b1; @(posedge clk_apb); #0.1 release `CTRL_CSR.w_we_tmr_ch0_cmp; end
+      begin repeat (3) @(posedge clk_apb); #0.1 force `CTRL_CSR.w_we_tmr_cmp = 8'h01; @(posedge clk_apb); #0.1 release `CTRL_CSR.w_we_tmr_cmp; end
     join
     release `CTRL_CSR.w_we_tmr_period; release `SAFE_TOP.u_csr_edc.w_wr_sel;
-    want_alarm(9'h002, 8, "word and code in the same wrong register"); wrong++;
-    chk(`SAFE_TOP.u_csr_edc.reg_bad[13] === 1'b1, "address in the code of the wrong register");
+    want_alarm(9'h002, LP_SCAN, "word and code in the same wrong register"); wrong++;
+    chk(fi_bad_ofs == 7'h0e, "address in the code of the wrong register");
     wr(A_CMP0, 32'h0); wr(A_PER, 32'h0); clear_alarm("same wrong register");
     // Write event of the CSR to both timing cores (REC-13). The register and its code are right in
     // all these cases, so only the check of the event can find them.
+    tclk(4); lost_n = fi_bad_n;
     force dut.w_reg_wr_en = 1'b0; wr(A_PER, 32'h55); release dut.w_reg_wr_en;
-    want_alarm(9'h002, 8, "lost write event"); rdc(A_PER); chk(rd == 32'h55 && `SAFE_TOP.u_csr_edc.reg_bad === '0, "register and code after a lost write event");
+    want_alarm(9'h002, 8, "lost write event"); rdc(A_PER); tclk(LP_SCAN); chk(rd == 32'h55 && fi_bad_n == lost_n, "register and code after a lost write event");
     wr(A_PER, 32'h0); clear_alarm("lost write event");
     for (int b = 0; b < 16; b++) begin
       fi_addr = A_PER ^ (16'd1 << b); force dut.w_reg_wr_addr = fi_addr; wr(A_PER, 32'h55); release dut.w_reg_wr_addr;
@@ -217,7 +259,10 @@
     @(negedge clk_tmr); force dut.w_reg_wr_addr = A_CMP0; force dut.w_reg_wr_en = 1'b1; @(negedge clk_tmr);
     release dut.w_reg_wr_en; release dut.w_reg_wr_addr;
     want_alarm(9'h002, 8, "write event without a write"); clear_alarm("write event without a write");
-    $display("  INFO lost writes %0d, wrong registers %0d, all found", lost, wrong);
+    // Every register once more with a changed word: write one, let the scan pass at each phase.
+    for (int i = 0; i < 80; i++) begin wr(A_PER, 32'(i)); wr(A_CMP0, ~32'(i)); tclk(i % 5); end
+    wr(A_PER, 32'd0); wr(A_CMP0, 32'd0); tclk(LP_SCAN); rdc(A_ALM); chk(rd == 32'd0, "alarm for writes during the scan");
+    $display("  INFO lost writes %0d, wrong registers %0d, all found; longest time to the alarm %0d clocks", lost, wrong, fi_scan_max);
   endtask
 
   // Capture setup with n records in one burst; the caller drives the edges.
@@ -272,6 +317,21 @@
     apb(1'b0, A_CTAG, 32'd0); chk(err, "wrong head: tag"); apb(1'b0, A_CDAT, 32'd0); chk(err, "wrong head: value");
     apb(1'b0, A_CDATH, 32'd0); chk(err, "wrong head: high value");
     release `SAFE_TOP.w_queue_code; want_alarm(9'h004, 10, "wrong head");
+    // Gates between the record check and the registers (REC-14): each wrong bit gives a wrong read code.
+    cap_setup(0); edges(1); rdc(A_CTAG); chk(rd[31], "no record for the gate test");
+    rcode_ok = 1'b1;
+    for (int b = 0; b < 6 + TB_W; b++) begin
+      fi_tag = dut.w_cap_tag; fi_dat = dut.w_cap_dat; rcode_bad = 0;
+      if (b < 6) begin fi_tag[b] = ~fi_tag[b]; force dut.w_cap_tag = fi_tag; end
+      else begin fi_dat[b-6] = ~fi_dat[b-6]; force dut.w_cap_dat = fi_dat; end
+      apb(1'b0, (b < 6) ? A_CTAG : (b < 38) ? A_CDAT : A_CDATH, 32'd0);
+      release dut.w_cap_tag; release dut.w_cap_dat;
+      chk(rcode_bad == 1, $sformatf("gate %0d of the queue head has a good read code", b));
+    end
+    rcode_bad = 0; rdc(A_CTAG); rdc(A_CDAT); rdc(A_CDATH); chk(rcode_bad == 0, "read code of the queue head after the gate test");
+    reset_all(); rcode_bad = 0; rdc(A_CTAG); rdc(A_CDAT); rdc(A_CDATH); chk(rcode_bad == 0, "read code without a record");
+    fi_dat = 64'd1; force dut.w_cap_dat = fi_dat; apb(1'b0, A_CDAT, 32'd0); release dut.w_cap_dat; chk(rcode_bad == 1, "data without a record has a good read code");
+    rcode_ok = 1'b0;
     // Compare/update batch: one wrong staged record or one wrong batch record refuses the whole batch
     for (int i = 0; i < 4; i++) begin
       reset_all(); wr(A_SLVL, {24'd0, LP_SAFE});
@@ -457,8 +517,13 @@
     // Every checker and every index
     alarm_ok = 1'b1;
     for (int i = 0; i < 5; i++) begin inject(0, i, 1, ""); want_alarm(9'h001, 12, $sformatf("inject dcls_core %0d", i)); clear_alarm("dcls_core"); end
-    for (int i = 0; i < 69; i++) begin inject(1, cfg_addr(i) / 4, 1, ""); want_alarm(9'h002, 12, $sformatf("inject cfg_edc %0d", i)); clear_alarm("cfg_edc"); end
+    for (int i = 0; i < 69; i++) begin inject(1, cfg_addr(i) / 4, 1, ""); want_alarm(9'h002, LP_SCAN + 8, $sformatf("inject cfg_edc %0d", i)); chk(fi_bad_ofs == 7'(cfg_addr(i) / 4), "wrong register reported"); clear_alarm("cfg_edc"); end
     inject(1, A_INJ / 4, 1, ""); want_alarm(9'h002, 12, "inject the write event check"); clear_alarm("write event check");
+    // A stopped scan: the request stays armed and gives no alarm, so the software test finds it.
+    force `SAFE_TOP.u_csr_edc.reg_scan_idx = 7'd0; inject(1, 1, 1, ""); tclk(3 * LP_SCAN);
+    chk(alarm_p === 1'b0, "alarm of a stopped scan"); rdc(A_ISTS); chk(rd == 32'h1, "request of a stopped scan is not armed");
+    release `SAFE_TOP.u_csr_edc.reg_scan_idx; want_alarm(9'h002, LP_SCAN, "scan runs again"); clear_alarm("scan runs again");
+    rdc(A_ISTS); chk(rd == 32'h0, "request still armed");
     inject(2, 0, 1, ""); want_alarm(9'h004, 12, "inject rec_cap"); clear_alarm("rec_cap");
     inject(3, 0, 1, ""); want_alarm(9'h008, 12, "inject rec_cmp"); clear_alarm("rec_cmp");
     if (TB_ASIL == 2) for (int i = 0; i < 4; i++) begin inject(4, i, 1, ""); want_alarm(9'h010, 12, $sformatf("inject dcls_ctrl %0d", i)); clear_alarm("dcls_ctrl"); end

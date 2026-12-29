@@ -245,9 +245,11 @@ module m_vlsit_timer_core #(
   assign o_commit_event = w_commit_event;
   assign o_count        = w_counter;
 
-  // PERIOD shadow words are staged as a pair and committed with the shared commit event.
+  // PERIOD shadow words are staged as a pair and committed with the shared commit event. The
+  // counter holds the active PERIOD.
   m_vlsit_timer_timing_stage #(
-    .PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH)
+    .PARA_VALUE_WIDTH (PARA_COUNTER_WIDTH),
+    .PARA_ACTIVE_EN   (32'd0)
   ) u_period_stage (
     .i_clk_timer     (i_clk_timer),
     .i_rst_n_timer   (i_rst_n_timer),

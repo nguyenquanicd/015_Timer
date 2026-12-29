@@ -3,7 +3,7 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-26
+ * Date         : 2026-12-29
  * Description  : Control of the error injection (SM-08, REQ-SAFE-010, section 18.4). A write to
  *                tmr_err_inj with the key, exactly one selected mechanism and a legal index
  *                arms one error, only while the timer is stopped and no DMA transfer is open.
@@ -48,8 +48,9 @@ module m_vlsit_timer_err_inj #(
   output logic [1:0]  o_inj_dma,
   output logic [2:0]  o_inj_bus,
 
-  // Ends of the requests; the register code and the record checks take one clock and have none
+  // Ends of the requests; the record checks take one clock and have none
   input  wire         i_core_done,
+  input  wire         i_cfg_done,
   input  wire         i_ctrl_done,
   input  wire         i_apb_done,
   input  wire  [1:0]  i_dma_done,
@@ -102,8 +103,8 @@ module m_vlsit_timer_err_inj #(
                        ~(|i_dma_open) & (reg_inj == '0);
 
   // Requests that have acted, in the order of tmr_alm
-  assign w_done = {i_cap_done, (|i_bus_done), (|i_dma_done), i_apb_done, i_ctrl_done, reg_inj[3:1],
-                   i_core_done};
+  assign w_done = {i_cap_done, (|i_bus_done), (|i_dma_done), i_apb_done, i_ctrl_done, reg_inj[3:2],
+                   i_cfg_done, i_core_done};
 
   // An accepted request stays armed until its checker reports that the error has acted.
   always_ff @(posedge i_clk_timer, negedge i_rst_n_timer) begin : p_ff_inject

@@ -3,12 +3,13 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-26
+ * Date         : 2026-12-29
  * Description  : Source of the read code (SM-06, section 6.5): it selects the word with an
  *                address decode of its own and never uses the read data output. A configuration
  *                register uses its stored code (SM-02), a status word and a record word get
  *                their code here. The outputs are not inverted and hold the part of the read
- *                data only.
+ *                data only. The words of the queue head come from the head itself, in front of
+ *                the gates of the software view, so a fault of a gate is found (REC-14).
  */
 `timescale 1ns/1ps
 
@@ -19,7 +20,8 @@ module m_vlsit_timer_read_code #(
   parameter logic [31:0] PARA_COUNTER_WIDTH = 32'd32,
   localparam logic [31:0] LPARA_REC_W = PARA_COUNTER_WIDTH + 32'd32,
   localparam logic [31:0] LPARA_CFG_CNT = 32'd69,
-  localparam logic [31:0] LPARA_STS_CNT = 32'd38
+  localparam logic [31:0] LPARA_STS_CNT = 32'd38,
+  localparam logic [31:0] LPARA_IDX_CTAG = 32'd29  // tmr_cap_tag, then tmr_cap_dat and _dat_h
 ) (
   // Clock and reset
   input  wire                            i_clk_timer,
@@ -32,6 +34,10 @@ module m_vlsit_timer_read_code #(
   // Stored register codes and the words without a stored code
   input  wire  [LPARA_CFG_CNT-1:0][7:0]  i_cfg_code,
   input  wire  [LPARA_STS_CNT-1:0][31:0] i_sts,
+
+  // Queue head {edge type, channel, timestamp} and its valid flag for software
+  input  wire  [PARA_COUNTER_WIDTH+4:0]  i_queue_head,
+  input  wire                            i_cpu_valid,
 
   // Reserved capture record and the beat of the stream read
   input  wire  [LPARA_REC_W-1:0]         i_burst_rec,
@@ -48,6 +54,11 @@ module m_vlsit_timer_read_code #(
   logic w_in_map;
   logic [7:0] w_cfg_code;
   logic [31:0] w_sts_word;
+  logic [63:0] w_head_time;
+  logic [2:0][31:0] w_head_word;
+  logic [LPARA_STS_CNT-1:0][31:0] w_sts_src;
+  logic [LPARA_STS_CNT-1:0] w_sts_en;
+  logic w_unused_sts;
   logic [7:0] w_sts_code;
   logic [7:0] reg_code;
   logic [63:0] w_burst_time;
@@ -82,6 +93,17 @@ module m_vlsit_timer_read_code #(
   // Selection by address: the part of the address is taken out of a stored code. An address
   // without a register selects nothing and gives the code of 0.
   assign w_in_map = (i_addr[15:9] == '0);
+  // Words of the queue head; each is selected only while the head is valid
+  assign w_head_time = 64'(i_queue_head[PARA_COUNTER_WIDTH-1:0]);
+  assign w_head_word = {w_head_time, 1'b1, 26'd0, i_queue_head[PARA_COUNTER_WIDTH +: 5]};
+  // The software view of these words is the path that this code checks, so it is not used here.
+  assign w_unused_sts = (|i_sts[LPARA_IDX_CTAG +: 3]);
+  // Status words for the code, with the queue head from in front of its valid gates
+  assign w_sts_src = {i_sts[LPARA_STS_CNT-1:LPARA_IDX_CTAG+3], w_head_word,
+                      i_sts[LPARA_IDX_CTAG-1:0]};
+  // The words of the queue head count only while the head is valid
+  assign w_sts_en  = {{(LPARA_STS_CNT-LPARA_IDX_CTAG-3){1'b1}}, {3{i_cpu_valid}},
+                      {LPARA_IDX_CTAG{1'b1}}};
   // One-hot selection of the code or the word
   always_comb begin : p_com_select
     w_cfg_code = '0;
@@ -90,8 +112,9 @@ module m_vlsit_timer_read_code #(
       w_cfg_code = w_cfg_code | ({8{w_in_map & (i_addr[8:2] == w_cfg_ofs[idx])}} &
                                  ~(i_cfg_code[idx] ^ w_addr_code[idx]));
     for (int idx = 0; idx < LPARA_STS_CNT; idx++)
-      w_sts_word = w_sts_word | ({32{w_in_map & (i_addr[8:2] == w_sts_ofs[idx])}} &
-                                 i_sts[idx]);
+      w_sts_word = w_sts_word |
+                   ({32{w_in_map & w_sts_en[idx] & (i_addr[8:2] == w_sts_ofs[idx])}} &
+                    w_sts_src[idx]);
   end
   m_vlsit_timer_crc8 #(
     .PARA_DATA_W (32'd32),

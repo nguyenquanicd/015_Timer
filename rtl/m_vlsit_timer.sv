@@ -3,7 +3,7 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-26
+ * Date         : 2026-12-29
  * Description  : Configurable shared-counter timer integrating APB CSR, capture, compare/PWM,
  *                PWM-input, one-pulse, timeout, interrupt, and req/ack DMA stream functions.
  *                PARA_ASIL_TARGET adds the safety mechanisms of spec section 18 (DEC-047 to
@@ -33,6 +33,8 @@ module m_vlsit_timer #(
   // Parameter unit: none
   parameter logic [31:0] PARA_ASIL_TARGET = 32'd0,
   localparam logic [31:0] LPARA_SAFE = (PARA_ASIL_TARGET == 32'd0) ? 32'd0 : 32'd1,
+  localparam logic [31:0] LPARA_CHANNEL_COUNT = (PARA_CAPTURE_COUNT > PARA_OUTPUT_COUNT) ?
+                                                PARA_CAPTURE_COUNT : PARA_OUTPUT_COUNT,
   localparam logic [31:0] LPARA_CFG_CNT = 32'd69,
   localparam logic [31:0] LPARA_STS_CNT = 32'd38,
   localparam logic [31:0] LPARA_CH_W = PARA_COUNTER_WIDTH + 32'd1,
@@ -539,12 +541,15 @@ module m_vlsit_timer #(
       assign w_err_sts         = 2'd0;
       assign o_safety_alarm_p  = 1'b0;
       assign o_safety_alarm_n  = 1'b0;
-      logic w_unused_safety;
+      logic [$bits({
+        i_apb_a_code, i_apb_w_code, w_cfg, w_sts, w_pi_sts, w_alm, w_err_key, w_err_sel, w_err_idx,
+        w_cap_flush, w_cap_flush_busy, w_burst_open, w_burst_rec_done, w_cpu_pop, w_cmp_beat_en,
+        w_cmp_beat_idx, w_queue_head, w_stream_beat})-1:0] w_unused_safety;
       // Signals that only the safety builds use
-      assign w_unused_safety = (|{i_apb_a_code, i_apb_w_code, w_cfg, w_sts, w_pi_sts, w_alm,
-                                  w_err_key, w_err_sel, w_err_idx, w_cap_flush, w_cap_flush_busy,
-                                  w_burst_open, w_burst_rec_done, w_cpu_pop, w_cmp_beat_en,
-                                  w_cmp_beat_idx, w_queue_head, w_stream_beat});
+      assign w_unused_safety = {
+        i_apb_a_code, i_apb_w_code, w_cfg, w_sts, w_pi_sts, w_alm, w_err_key, w_err_sel, w_err_idx,
+        w_cap_flush, w_cap_flush_busy, w_burst_open, w_burst_rec_done, w_cpu_pop, w_cmp_beat_en,
+        w_cmp_beat_idx, w_queue_head, w_stream_beat};
     end else begin : gen_safety
       logic w_reg_wr;
       logic w_reg_rd;
@@ -555,6 +560,7 @@ module m_vlsit_timer #(
       logic [7:0] w_rec_code;
       logic [LPARA_CFG_CNT-1:0][7:0] w_cfg_code;
       logic w_cfg_alarm;
+      logic w_cfg_done;
       logic [7:0][7:0] w_ch_code;
       logic [7:0] w_stage_code;
       logic [7:0] w_ch_head_code;
@@ -583,9 +589,9 @@ module m_vlsit_timer #(
       logic w_cap_alarm;
 
       // The injection block gives these two requests as one line for each index.
-      logic w_unused_inj;
+      logic [1:0] w_unused_inj;
       // Injection requests without a use of their own
-      assign w_unused_inj = (|w_inj[7:6]);
+      assign w_unused_inj = w_inj[7:6];
 
       // Alarms in the order of the bits of tmr_alm
       assign w_alm_set = {w_cap_alarm, w_bus_alarm, w_wdt_dma_alarm, w_wdt_apb_alarm,
@@ -642,6 +648,8 @@ module m_vlsit_timer #(
         .i_rd_en         (w_reg_rd),
         .i_cfg_code      (w_cfg_code),
         .i_sts           (w_sts),
+        .i_queue_head    (w_queue_head[PARA_COUNTER_WIDTH+4:0]),
+        .i_cpu_valid     (w_cpu_show),
         .i_burst_rec     (w_burst_rec),
         .i_burst_rd_beat (w_burst_rd_beat),
         .o_reg_code      (w_reg_code),
@@ -649,7 +657,10 @@ module m_vlsit_timer #(
       );
 
       // SM-02: register codes and the write event of the register block
-      m_vlsit_timer_csr_edc u_csr_edc (
+      m_vlsit_timer_csr_edc #(
+        .PARA_CHANNEL_COUNT (LPARA_CHANNEL_COUNT),
+        .PARA_COUNTER_WIDTH (PARA_COUNTER_WIDTH)
+      ) u_csr_edc (
         .i_clk_timer   (i_clk_timer),
         .i_rst_n_timer (w_rst_n_timer),
         .i_reg_wr      (w_reg_wr),
@@ -663,6 +674,7 @@ module m_vlsit_timer #(
         .i_cmp_clr     (w_cmp_clr_done),
         .i_inj         (w_inj[1]),
         .i_inj_idx     (w_inj_idx),
+        .o_inj_done    (w_cfg_done),
         .o_code        (w_cfg_code),
         .o_alarm       (w_cfg_alarm)
       );
@@ -870,6 +882,7 @@ module m_vlsit_timer #(
         .o_inj_dma     (w_inj_dma),
         .o_inj_bus     (w_inj_bus),
         .i_core_done   (w_core_done),
+        .i_cfg_done    (w_cfg_done),
         .i_ctrl_done   (w_ctrl_done),
         .i_apb_done    (w_wdt_apb_done),
         .i_dma_done    (w_wdt_dma_done),
@@ -971,9 +984,9 @@ module m_vlsit_timer #(
         assign w_dcls_ctrl_alarm = 1'b0;
         assign w_cap_done        = 1'b0;
         assign w_cap_alarm       = 1'b0;
-        logic w_unused_asil_d;
+        logic [$bits(w_inj)+$bits(w_stream_beat)-1:0] w_unused_asil_d;
         // Signals that only target 2 uses
-        assign w_unused_asil_d   = (|{w_inj, w_stream_beat});
+        assign w_unused_asil_d   = {w_inj, w_stream_beat};
       end
     end
   endgenerate
