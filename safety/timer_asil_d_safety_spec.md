@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.6 / 2026-12-29 |
+| Version / date | 0.7 / 2026-12-29 |
 | Target | ASIL D |
-| Source specification | VLSIT_TIMER_HDS.md 0.25 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 (specification v0.25), PARA_ASIL_TARGET 2 |
+| Source specification | VLSIT_TIMER_HDS.md 0.26 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 and shorter paths (specification v0.26), PARA_ASIL_TARGET 2 |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-3 ASIL D set |
 | Result | PASS (estimate), score 93.3 |
@@ -18,7 +18,7 @@
 
 ## Tóm tắt tiếng Việt (Vietnamese summary)
 
-**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.25:**
+**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.26:**
 
 | Cấu hình | Nội dung | ASIL B | ASIL D |
 |---|---|---|---|
@@ -29,7 +29,9 @@
 
 Số phần trăm là SPFM của lỗi vĩnh viễn, lấy ở mục tiêu an toàn (SG) yếu nhất. Báo cáo này xét mục tiêu ASIL D, tức `PARA_ASIL_TARGET` = 2, cấu hình CFG-3.
 
-**Thay đổi chính của bản 0.6:** RTL có bốn cải tiến REC-09, REC-10, REC-14 và REC-15. Diện tích hai cấu hình an toàn giảm khoảng 20 %. Kích thước khối và tỉ lệ các kiểu lỗi được đo lại.
+**Thay đổi chính của bản 0.7:** hai đường logic dài của RTL được rút ngắn; các chỉ số an toàn gần như không đổi.
+
+**Bản 0.6:** RTL có bốn cải tiến REC-09, REC-10, REC-14 và REC-15. Diện tích hai cấu hình an toàn giảm khoảng 20 %. Kích thước khối và tỉ lệ các kiểu lỗi được đo lại.
 
 Công cụ tính điểm giờ xét từng mục tiêu an toàn riêng. Vì vậy số của bản 0.5 không so sánh trực tiếp được; mục 1 có số của bản 0.5 tính lại theo cách mới. SPFM giảm nhẹ do phần cứng an toàn nhỏ hơn, còn PMHF không tăng.
 
@@ -43,8 +45,8 @@ Công cụ tính điểm giờ xét từng mục tiêu an toàn riêng. Vì vậ
 
 1. Tỉ lệ lỗi là số giữ chỗ; độ bao phủ lấy từ tài liệu và lập luận. Cần dữ liệu của nhà máy và chiến dịch tiêm lỗi.
 2. Nếu chỉ tính logic chức năng đang dùng (đếm chặt), CFG-3 đạt 99,1 %, chỉ hơn ngưỡng 99 % một chút. CFG-2A đạt 91,9 %, trên ngưỡng 90 % (mục 8).
-3. Trong netlist phẳng, số cell tăng khoảng 62 % (ASIL B) và 72 % (ASIL D) so với giá trị 0, vẫn cao hơn nhiều so với giới hạn giả định 35 %.
-4. Chưa chứng minh được 600 MHz cho hai cấu hình an toàn (OI-08). Đường dài nhất theo ước lượng tăng từ 19 lên 21 mức logic (ASIL B) và từ 20 lên 23 (ASIL D).
+3. Trong netlist phẳng, số cell tăng khoảng 60 % (ASIL B) và 69 % (ASIL D) so với giá trị 0, vẫn cao hơn nhiều so với giới hạn giả định 35 %.
+4. Chưa chứng minh được 600 MHz cho hai cấu hình an toàn (OI-08). Đường dài nhất theo ước lượng là 19 mức logic (ASIL B) và 20 (ASIL D); mức hướng dẫn là 16.
 
 ## 1. Scope and element description
 
@@ -60,13 +62,19 @@ Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration.
 
 Values 1 and 2 are different designs, so each has its own scan of the RTL, its own sizes and its own report. This file reports target ASIL D, value 2, configuration CFG-3.
 
-Changes from version 0.5:
+Changes from version 0.6:
+
+- Two paths of the safety builds are shorter. Each word of the queue head has a code tree of its own, and the valid flag selects the finished code (REC-14). An injected register error acts at the compare (REC-15). The function of the read code is proven equal for 32 and 64 bits.
+- The estimate of the longest path is 19 logic levels for ASIL B and 20 for ASIL D, as in version 0.5.
+- The sizes and shares are measured again: 116 826 gate equivalents for ASIL B and 125 893 for ASIL D, 196 and 158 more than version 0.6. No failure mode, coverage or number of a row changed.
+
+Changes from version 0.5 to 0.6:
 
 - REC-09: the registers of channels 4 to 7 and the upper value words have no flops in the safety builds. The register block shrinks from 25 532 to 10 955 gate equivalents and from 2163 to 879 flops. The rows FM-217, FM-218 and FM-227 are retired; all other numbers stay.
 - REC-15: SM-02 checks one register in each cycle. With its code store it shrinks from 20 190 to 5 933 gate equivalents. An error raises the alarm within 72 cycles, 0.12 us at 600 MHz.
 - REC-14: the read code of the queue head is made in front of the 38 AND gates. The rows of these gates now have the coverage of SM-06.
 - REC-10: the source of the PERIOD stage has no unused value. No effect on the netlist.
-- The estimate of the longest path rises from 19 to 21 logic levels (ASIL B) and from 20 to 23 (ASIL D). In the ASIL B build two of the longest paths are new: the read code of the queue head (REC-14) and the choice of the register to check (REC-15). In the ASIL D build the longest path is the request check, which did not change (OI-08).
+- The estimate of the longest path rose from 19 to 21 logic levels (ASIL B) and from 20 to 23 (ASIL D). Version 0.7 takes this back.
 - The whole ASIL B build shrinks from 146 278 to 116 630 gate equivalents, the ASIL D build from 155 574 to 125 735.
 - **The tool now computes the metrics for each safety goal, and the table shows the weakest one.** So the results of version 0.5 cannot be compared directly. The next table has version 0.5 again with the new method.
 
@@ -116,12 +124,12 @@ This analysis describes the RTL below `m_vlsit_timer` (109 files, inventory `m_v
 | SOCMON | SoC clock, reset, LBIST | - | external clock and reset monitors and LBIST; built by the SoC integrator, NOT in this IP | - | - | - | external |
 | SYS | SoC fault manager | - | receives the alarms and brings the SoC to the safe state | - | - | - | external |
 | IP | m_vlsit_timer | - | timer with capture, compare, PWM, one-pulse, timeout, PWM input and DMA; the top holds connections only | - | - | - | yes |
-| CSR | u_csr_map | IP | register bank, register write decode, read mux, raw interrupt flags, alarm bits | 10954 | 879 | 0 | yes |
+| CSR | u_csr_map | IP | register bank, register write decode, read mux, raw interrupt flags, alarm bits | 10955 | 879 | 0 | yes |
 | RSTSYNC | u_clk_rst reset synchronisers | IP | reset synchronisers of the CSR and of the core | 24 | 4 | 0 | yes |
 | HALT | u_dbg_halt_sync | IP | synchroniser of the debug halt input | 12 | 2 | 0 | yes |
 | CAPSYNC | u_capture_sync 0-3 | IP | two-flop synchronisers of the capture pins | 48 | 8 | 0 | yes |
 | CORE | u_core | IP | all logic of i_clk_timer that makes waveforms, timestamps and events | - | - | - | yes |
-| CORL | own logic of u_core | CORE | channel events, prescaler update, DMA batch decode, count read, interrupt OR | 4406 | 37 | 0 | yes |
+| CORL | own logic of u_core | CORE | channel events, prescaler update, DMA batch decode, count read, interrupt OR | 4405 | 37 | 0 | yes |
 | CNT | u_timer_counter | CORE | prescaler, counter, active period, update event | 1813 | 100 | 0 | yes |
 | PSTG | u_period_stage | CORE | pending period value | 317 | 34 | 0 | yes |
 | STG | u_cmp / timeout / width stages 0-3 | CORE | pending and active timing values of channels 0 to 3 | 7256 | 788 | 0 | yes |
@@ -148,7 +156,7 @@ This analysis describes the RTL below `m_vlsit_timer` (109 files, inventory `m_v
 | LS1_CP | u_core_copy, flag copies | IP | second copy of the timing core, of the raw flags and of the pin flops | 29644 | 2074 | 0 | yes |
 | LS1_DLY | u_dcls_core input delay | IP | delays the inputs of the copy by 2 cycles | 5544 | 924 | 0 | yes |
 | LS1_CMP | u_dcls_core comparators | IP | delay the main outputs by 2 cycles and compare | 5032 | 549 | 0 | yes |
-| CFG_EDC | u_csr_edc | IP | CRC-8 over each register word and its address; one register is checked in each cycle | 5895 | 321 | 0 | yes |
+| CFG_EDC | u_csr_edc | IP | CRC-8 over each register word and its address; one register is checked in each cycle | 5899 | 321 | 0 | yes |
 | REC_BIT | u_code_mem | REC | 8 code bits beside each stored record | 4436 | 456 | 0 | yes |
 | REC_GEN | u_rec_crc_gen | REC | makes the code at the capture and at the write beats of the stream port | 2072 | 53 | 0 | yes |
 | REC_CHK | u_rec_crc_chk | REC | checks the burst record, the queue head, the staged records and the batch | 6347 | 89 | 0 | yes |
@@ -157,7 +165,7 @@ This analysis describes the RTL below `m_vlsit_timer` (109 files, inventory `m_v
 | LS2_CMP | u_dcls_ctrl comparators | IP | delay the main outputs by 2 cycles and compare | 3555 | 436 | 0 | yes |
 | WDT | u_wdt | IP | limits the time of an APB access and of a DMA handshake | 1917 | 127 | 0 | yes |
 | BUSEDC | u_bus_edc | IP | holds each request, checks its codes and starts the access inside | 1198 | 79 | 0 | yes |
-| RDCODE | u_read_code | IP | makes the read code at the source, with an address decode of its own | 2509 | 8 | 0 | yes |
+| RDCODE | u_read_code | IP | makes the read code at the source, with an address decode of its own | 2663 | 8 | 0 | yes |
 | SYNC2 | u_capture_sync_dup | IP | second synchronisers and compare with a 2-cycle tolerance | 145 | 17 | 0 | yes |
 | FAULT | u_fault | IP | dual-rail alarm and the request for the safe pin levels | 24 | 2 | 0 | yes |
 | ERRINJ | u_err_inj | IP | key, one-shot error injection for each checker, armed status | 390 | 23 | 0 | yes |
@@ -379,7 +387,7 @@ Software test sequence, for each row: bring the element into the state that the 
 | SM-03 | Record CRC with sequence | implemented | m_vlsit_timer_rec_gen.sv:60, m_vlsit_timer_rec_gen.sv:104, m_vlsit_timer_rec_chk.sv:123, m_vlsit_timer_rec_chk.sv:134, m_vlsit_timer_rec_chk.sv:189, m_vlsit_timer_rec_chk.sv:207, m_vlsit_timer_rec_chk.sv:160, m_vlsit_timer_rec_chk.sv:243 | The check is before the 38 AND gates of the software view of the queue head. SM-06 covers these gates (REC-14). |
 | SM-04 | Control lockstep (DCLS) | implemented | m_vlsit_timer_dcls_ctrl.sv:224, m_vlsit_timer_dcls_ctrl.sv:238, m_vlsit_timer_dcls_ctrl.sv:326, m_vlsit_timer_dcls_ctrl.sv:355, m_vlsit_timer_dcls_ctrl.sv:430 |  |
 | SM-05 | APB and DMA watchdog | implemented | m_vlsit_timer_wdt.sv:74, m_vlsit_timer_wdt.sv:107, m_vlsit_timer_wdt.sv:118, m_vlsit_timer_bus_edc.sv:156 |  |
-| SM-06 | APB bus EDC | implemented | m_vlsit_timer_bus_edc.sv:125, m_vlsit_timer_bus_edc.sv:152, m_vlsit_timer_bus_edc.sv:245, m_vlsit_timer_bus_edc.sv:242, m_vlsit_timer_read_code.sv:102, m_vlsit_timer_read_code.sv:143, m_vlsit_timer_read_code.sv:132 | The read code is checked outside the IP, by the bus manager (AOU-13). |
+| SM-06 | APB bus EDC | implemented | m_vlsit_timer_bus_edc.sv:125, m_vlsit_timer_bus_edc.sv:152, m_vlsit_timer_bus_edc.sv:245, m_vlsit_timer_bus_edc.sv:242, m_vlsit_timer_read_code.sv:110, m_vlsit_timer_read_code.sv:137, m_vlsit_timer_read_code.sv:161, m_vlsit_timer_read_code.sv:150 | The read code is checked outside the IP, by the bus manager (AOU-13). |
 | SM-07 | Duplicate capture synchroniser | implemented | m_vlsit_timer_cap_dup.sv:46, m_vlsit_timer_cap_dup.sv:57, m_vlsit_timer_cap_dup.sv:66, m_vlsit_timer_cap_dup.sv:78 |  |
 | SM-08 | Alarm collector, safe outputs | implemented | m_vlsit_timer_fault.sv:46, m_vlsit_timer_fault.sv:47, m_vlsit_timer_fault.sv:48, m_vlsit_timer_safe_out.sv:41, m_vlsit_timer.sv:597 |  |
 | SM-09 | External clock monitor | external | - |  |
@@ -693,10 +701,10 @@ The complete tables are in the workbook.
 
 | Goal | Text | ASIL | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Limits (SPFM, LFM, PMHF) | Unused allowance | Own modes controlled | Verdict | Failed gates |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| SG-01 | The IP shall not drive a wrong output waveform without an indication. | D | 99.66 % | 99.79 % | 93.64 % | 0.0102 | >= 99 %, >= 90 %, < 1 FIT | 36.41 % | 99.63 % | PASS | - |
-| SG-02 | The IP shall not deliver a wrong or lost measurement result without an indication. | D | 99.63 % | 99.84 % | 93.90 % | 0.0085 | >= 99 %, >= 90 %, < 1 FIT | 39.00 % | 99.59 % | PASS | - |
-| SG-03 | The IP shall not lose, delay or invent an interrupt, timeout or tick without an indication. | D | 99.74 % | 99.80 % | 93.38 % | 0.0091 | >= 99 %, >= 90 %, < 1 FIT | 33.82 % | 99.70 % | PASS | - |
-| SG-04 | The IP shall not block an APB access or a DMA transfer without an indication. | D | 99.96 % | 99.98 % | 91.77 % | 0.0006 | >= 99 %, >= 90 %, < 1 FIT | 17.77 % | 99.95 % | PASS | - |
+| SG-01 | The IP shall not drive a wrong output waveform without an indication. | D | 99.66 % | 99.79 % | 93.63 % | 0.0102 | >= 99 %, >= 90 %, < 1 FIT | 36.36 % | 99.63 % | PASS | - |
+| SG-02 | The IP shall not deliver a wrong or lost measurement result without an indication. | D | 99.63 % | 99.84 % | 93.89 % | 0.0085 | >= 99 %, >= 90 %, < 1 FIT | 38.95 % | 99.59 % | PASS | - |
+| SG-03 | The IP shall not lose, delay or invent an interrupt, timeout or tick without an indication. | D | 99.74 % | 99.80 % | 93.37 % | 0.0091 | >= 99 %, >= 90 %, < 1 FIT | 33.77 % | 99.70 % | PASS | - |
+| SG-04 | The IP shall not block an APB access or a DMA transfer without an indication. | D | 99.96 % | 99.98 % | 91.77 % | 0.0006 | >= 99 %, >= 90 %, < 1 FIT | 17.74 % | 99.95 % | PASS | - |
 
 Each safety goal is judged on its own and the weakest one decides. A goal counts all failure modes of the blocks that can violate it; modes without effect on it are safe faults. `Own modes controlled` leaves these safe faults out: a low value next to a PASS means that the logic of this goal is weak and only small compared with its blocks. `Unused allowance` is the part of the permitted uncovered failure rate that is still free.
 
@@ -754,7 +762,7 @@ Verdict of CFG-3 with other inputs:
 | Changed input | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Weakest goal | Verdict |
 |---|---|---|---|---|---|---|
 | As modelled | 99.63 % | 99.79 % | 91.77 % | 0.0102 | SG-04 | PASS |
-| Equal shares for all failure modes of a block | 99.03 % | 98.93 % | 91.59 % | 0.0539 | SG-02 | FAIL |
+| Equal shares for all failure modes of a block | 99.03 % | 98.93 % | 91.58 % | 0.0539 | SG-02 | FAIL |
 | No safe faults | 99.24 % | 99.16 % | 91.77 % | 0.0402 | SG-01 | PASS |
 | All base failure rates doubled | 99.63 % | 99.79 % | 91.77 % | 0.0204 | SG-04 | PASS |
 
@@ -762,11 +770,11 @@ Coverage of one mechanism that may be lost, as a fraction of its value, while ev
 
 | Mechanism | Name | Coverage that may be lost | Meaning | Coverage method |
 |---|---|---|---|---|
-| SM-01 | Core lockstep (DCLS) | 3.58 % | DECIDES THE VERDICT | not stated |
+| SM-01 | Core lockstep (DCLS) | 3.61 % | DECIDES THE VERDICT | not stated |
 | SM-03 | Record CRC with sequence | 4.51 % | DECIDES THE VERDICT | not stated |
 | SM-02 | Register EDC | 9.57 % | DECIDES THE VERDICT | not stated |
-| SM-06 | APB bus EDC | 20.36 % | - | not stated |
-| SM-04 | Control lockstep (DCLS) | 47.07 % | - | not stated |
+| SM-06 | APB bus EDC | 20.41 % | - | not stated |
+| SM-04 | Control lockstep (DCLS) | 47.16 % | - | not stated |
 | SM-05 | APB and DMA watchdog | none is needed | - | not stated |
 | SM-07 | Duplicate capture synchroniser | none is needed | - | not stated |
 | SM-08 | Alarm collector, safe outputs | none is needed | - | not stated |
@@ -795,15 +803,15 @@ Coverage of one mechanism that may be lost, as a fraction of its value, while ev
 
 CFG-2A is the RTL with `PARA_ASIL_TARGET` 1 and CFG-3 the RTL with `PARA_ASIL_TARGET` 2. CFG-2 is the earlier ASIL B set without SM-06 and is kept for comparison only; no parameter value builds it. **The verdict column of this table uses the limits of ASIL D for every row.** The configuration that this RTL build really has is CFG-3.
 
-The column `Area` compares with the function part of the same safety build, which no longer has the unused registers. So the percentages stay nearly the same although both parts are smaller. Compared with the logic in use, the added area is about 100 % for CFG-2, 106 % for CFG-2A and 120 % for CFG-3. A second count with whole netlists gives 32 232, 52 280 and 55 588 cells for values 0, 1 and 2, which is 62 % and 72 % more (version 0.5: 106 % and 114 %). The area limit of 35 % is an assumption and not a gate.
+The column `Area` compares with the function part of the same safety build, which no longer has the unused registers. So the percentages stay nearly the same although both parts are smaller. Compared with the logic in use, the added area is about 100 % for CFG-2, 106 % for CFG-2A and 120 % for CFG-3. A second count with whole netlists gives 32 232, 51 699 and 54 440 cells for values 0, 1 and 2, which is 60 % and 69 % more (version 0.5: 106 % and 114 %). The area limit of 35 % is an assumption and not a gate.
 
 | Config | Name | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Verdict | Failed gates | Weakest goal | Worst row | At integration | Element alone |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CFG-0 | no mechanism | 20.70 % | 13.77 % | 95.93 % | 1.8078 | 0.00 % | 46.9 | FAIL (estimate) | SPFM permanent, SPFM transient, PMHF | SG-01 | FM-286 | - | same |
 | CFG-1 | no mechanism, with SoC part | 21.09 % | 13.88 % | 99.41 % | 1.8057 | 0.00 % | 57.0 | FAIL (estimate) | SPFM permanent, SPFM transient, PMHF | SG-01 | FM-286 | SM-09, SM-10, SM-11 | FAIL (estimate), 46.9 |
 | CFG-2 | earlier ASIL B set, without SM-06 | 95.14 % | 98.05 % | 91.84 % | 0.0953 | 88.17 % | 70.1 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-02 | FM-273 | SM-09, SM-10, SM-11 | FAIL (estimate), 69.9 |
-| CFG-2A | ASIL B set | 98.11 % | 98.45 % | 91.85 % | 0.0721 | 93.49 % | 79.7 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-02 | FM-273 | SM-09, SM-10, SM-11 | FAIL (estimate), 78.5 |
-| CFG-3 | ASIL D set | 99.63 % | 99.79 % | 91.77 % | 0.0102 | 106.41 % | 93.3 | PASS (estimate) | - | SG-04 | FM-251 | SM-09, SM-10, SM-11 | PASS (estimate), 93.3 |
+| CFG-2A | ASIL B set | 98.12 % | 98.45 % | 91.85 % | 0.0721 | 93.72 % | 79.7 | FAIL (estimate) | SPFM permanent, SPFM transient | SG-02 | FM-273 | SM-09, SM-10, SM-11 | FAIL (estimate), 78.5 |
+| CFG-3 | ASIL D set | 99.63 % | 99.79 % | 91.77 % | 0.0102 | 106.64 % | 93.3 | PASS (estimate) | - | SG-04 | FM-251 | SM-09, SM-10, SM-11 | PASS (estimate), 93.3 |
 
 > **Note:** Mechanisms under `At integration` are implemented outside this element, by the integrator, and are credited in the metrics, score and verdict. The credit is valid only when the integrator fulfils the named Assumption of Use; `Element alone` shows the result without it. Their hardware, failure rate and area are not in this FMEDA.
 
@@ -829,10 +837,10 @@ Designs that reach every gate:
 
 | Design | Aim | Mechanisms | Area | Latency (cycles) | Unused allowance | Weakest goal | Verdict | Proof |
 |---|---|---|---|---|---|---|---|---|
-| Selected: CFG-3 | choice of the user | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-09, SM-10, SM-11 | 106.41 % | 0 | 17.77 % | SG-04 | PASS | - |
-| Smallest area | least added area that passes | SM-01, SM-02, SM-03, SM-04, SM-06, SM-08 | 103.45 % | 0 | 18.27 % | SG-04 | PASS | proven minimum |
+| Selected: CFG-3 | choice of the user | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-09, SM-10, SM-11 | 106.64 % | 0 | 17.74 % | SG-04 | PASS | - |
+| Smallest area | least added area that passes | SM-01, SM-02, SM-03, SM-04, SM-06, SM-08 | 103.67 % | 0 | 18.24 % | SG-04 | PASS | proven minimum |
 | Balanced | least added area that keeps 25 % of every allowance unused | no set found | - | - | - | - | FAIL | proven: none exists |
-| Largest margin | largest margin that was found | SM-01, SM-02, SM-03, SM-04, SM-06, SM-08 | 103.45 % | 0 | 18.27 % | SG-04 | PASS | best found |
+| Largest margin | largest margin that was found | SM-01, SM-02, SM-03, SM-04, SM-06, SM-08 | 103.67 % | 0 | 18.24 % | SG-04 | PASS | best found |
 
 The search obeys every gate of every goal, the fault tolerant time, the alarm path, `requires` and `excludes`, the measures against dependent failures, and the limits in `optimize`. It cannot know a reason that is missing in the model: a mechanism that serves availability, debug or a customer requirement belongs in `optimize.must`.
 
@@ -840,11 +848,11 @@ What each mechanism of CFG-3 buys:
 
 | Mechanism | Name | Added kgate | Latency (cycles) | Power | Verification effort | Residual FIT it removes | FIT per kgate | What fails without it |
 |---|---|---|---|---|---|---|---|---|
-| SM-01 | Core lockstep (DCLS) | 40.22 | - | - | - | 1.057267 | 0.026287 | SPFM permanent, SPFM transient |
+| SM-01 | Core lockstep (DCLS) | 40.22 | - | - | - | 1.057265 | 0.026287 | SPFM permanent, SPFM transient |
 | SM-03 | Record CRC with sequence | 12.86 | - | - | - | 0.940546 | 0.073166 | SPFM permanent, SPFM transient |
 | SM-04 | Control lockstep (DCLS) | 8.84 | - | - | - | 0.059898 | 0.006773 | SPFM permanent, SPFM transient |
-| SM-02 | Register EDC | 5.89 | - | - | - | 0.370738 | 0.062890 | SPFM permanent, SPFM transient |
-| SM-06 | APB bus EDC | 3.71 | - | - | - | 0.023169 | 0.006250 | SPFM permanent |
+| SM-02 | Register EDC | 5.90 | - | - | - | 0.370739 | 0.062848 | SPFM permanent, SPFM transient |
+| SM-06 | APB bus EDC | 3.86 | - | - | - | 0.023169 | 0.006001 | SPFM permanent |
 | SM-05 | APB and DMA watchdog | 1.92 | - | - | - | 0.003932 | 0.002051 | NOT NEEDED by a gate |
 | SM-08 | Alarm collector, safe outputs | 0.47 | - | - | - | 0.000000 | 0.000000 | alarm path |
 | SM-07 | Duplicate capture synchroniser | 0.14 | - | - | - | 0.003686 | 0.025423 | NOT NEEDED by a gate |
@@ -856,13 +864,14 @@ What each mechanism of CFG-3 buys:
 
 **The fault campaign of this plan has not been run.** The coverages stay estimates until it confirms them.
 
-What exists for the RTL of specification v0.25:
+What exists for the RTL of specification v0.26:
 
 | Check | Result |
 |---|---|
 | Directed test at the top level, eleven configurations, five of them safety builds | 394 runs pass, 0 fail, 68 not applicable |
 | Directed faults and injected errors in this test | Every placed fault gives its alarm. New: one bit of each stored code at different positions of the check, longest time to the alarm 72 cycles; each of the 38 gates of the queue head gives a wrong read code (70 gates with a 64-bit counter); a stopped check leaves the injection request armed |
-| `PARA_ASIL_TARGET` 0 against version 0.22, side-by-side simulation | 0 differences in 12 runs, repeated for version 0.25 |
+| `PARA_ASIL_TARGET` 0 against version 0.22, side-by-side simulation | 0 differences in 12 runs, repeated for version 0.26 |
+| Read code block before and after version 0.26 | equivalence proven with ABC for 32 and 64 bits; a wrong copy is found |
 | Timing core before and after REC-10, `PARA_ASIL_TARGET` independent | equivalence proven with yosys for the default parameters |
 
 The directed test shows that each detector can raise its alarm. It does not measure a coverage. CDC, RDC, formal, synthesis with a cell library, timing analysis and code coverage were not run.
@@ -888,8 +897,8 @@ The coverage counts detected faults against all dangerous faults; safe faults ar
 | OI-04 | Synthesis with generic gates removes the logic of channels 4 to 7. Their input filters, FIFO control and interrupt mask bits remain with constant inputs. | designer | safe faults that raise the SPFM; section 8 gives the result without them |
 | OI-05 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-06 | The SPFM counts the hardware of the mechanisms and the safe faults of unused registers in the total, as the method allows. Both raise the result. Section 8 gives the strict count. | safety manager | by the strict count the ASIL D set is only about 0.14 points above 99 % |
-| OI-07 | The safety hardware is larger than the function allows for by the assumed limit: 62 % more cells for ASIL B and 72 % for ASIL D than with value 0. | designer | far above the assumed area limit of 35 %, also after REC-09 and REC-15 |
-| OI-08 | The timing estimate with generic gates gives 21 logic levels for the ASIL B build and 23 for ASIL D, 2 and 3 more than version 0.5; the guide for 600 MHz is 16. | designer | 600 MHz is not shown for the safety builds; synthesis and timing analysis needed |
+| OI-07 | The safety hardware is larger than the function allows for by the assumed limit: 60 % more cells for ASIL B and 69 % for ASIL D than with value 0. | designer | far above the assumed area limit of 35 %, also after REC-09 and REC-15 |
+| OI-08 | The timing estimate with generic gates gives 19 logic levels for the ASIL B build and 20 for ASIL D, the same as in version 0.5; the guide for 600 MHz is 16. | designer | 600 MHz is not shown for the safety builds; synthesis and timing analysis needed |
 | OI-09 | Half of the write decode faults are taken as wrong register and half as lost write. The same split is used for early and missing PREADY and for the DMA request. | designer | no effect on the write decode, because SM-02 finds both cases; small effect on the other two |
 | OI-10 | The sizes come from a netlist with generic gates, not from a cell library. The shares of the failure modes are measured in the same netlist by the output that the logic feeds. | designer | repeat with the netlist of the target library |
 | OI-11 | The model uses the older schema of the analysis tool. The tool asks for more data: failure modes at the ports, a split of responsibilities, more classes in the analysis of dependent failures, and methods and samples of the fault campaign. | safety manager | warnings only; the scores do not change, but an assessor will ask for this data |
@@ -913,7 +922,7 @@ The effect is that of the recommendation alone, added to CFG-3.
 | REC-12 | should | In version 0.2 the register write decode had no mechanism in the ASIL B set. A wrong decode wrote the word and its valid code to another register. | The code of SM-02 contains the register address, and the check of each register uses its own fixed address. In the RTL. The code store also has a write decode of its own (m_vlsit_timer_csr_edc.sv:300), so a lost write is found too. | SM-02 | u_csr_map | not visible in the metrics | Add SM-04 to the ASIL B set; it does not contain the register block, so it would not help here. | Force each write select; count the wrong and the lost writes separately. | done |
 | REC-13 | should | When a register is written, the register block tells the core with a write event and an address (m_vlsit_csr_timer.sv:1355, 1383). Both lockstep copies use the same event. Up to version 0.4 no mechanism saw a lost event or a wrong address: the register and its code are right, but the core does not take the new value. | u_csr_edc makes the event a second time from the checked request and compares enable and address in every cycle (m_vlsit_timer_csr_edc.sv:284); a difference raises alm_cfg_edc. In the RTL for PARA_ASIL_TARGET 1 and 2, with its own injection index. | SM-02 | u_csr_map | not visible in the metrics | Give the second copy of SM-01 its events from u_bus_edc in place of the register block: no extra comparator, the pin compare finds the fault. | Force the event off, each address bit, and an event without a write; check the alarm (test 226). No alarm for ignored and rejected writes. | done |
 | REC-10 | could | Up to version 0.5 the active value in u_period_stage was not connected; the counter holds the value that is used. Synthesis removed it. | Parameter PARA_ACTIVE_EN of m_vlsit_timer_timing_stage is 0 for this stage. No effect on area or safety. In the RTL. | - | u_period_stage | not visible in the metrics | Leave it as it is. | Equivalence check of the timing core: proven. | done |
-| REC-14 | could | The software view of the queue head passes 38 AND gates behind the record check (m_vlsit_timer_rec_path.sv:79). Up to version 0.5 the read code was made behind them, so a fault there gave a wrong timestamp with a valid read code. | The read code of the head is made from the word in front of these gates (m_vlsit_timer_read_code.sv:102). In the RTL for PARA_ASIL_TARGET 1 and 2. | SM-06 | u_rec_path | not visible in the metrics | Keep it: the share of the failure rate is about 0.03 %. | Force each gate; check the read code (test 227). | done |
+| REC-14 | could | The software view of the queue head passes 38 AND gates behind the record check (m_vlsit_timer_rec_path.sv:79). Up to version 0.5 the read code was made behind them, so a fault there gave a wrong timestamp with a valid read code. | The read code of the head is made from the word in front of these gates (m_vlsit_timer_read_code.sv:110). In the RTL for PARA_ASIL_TARGET 1 and 2. | SM-06 | u_rec_path | not visible in the metrics | Keep it: the share of the failure rate is about 0.03 %. | Force each gate; check the read code (test 227). | done |
 | REC-15 | could | Up to version 0.5 SM-02 checked all 69 register words in every cycle with one CRC tree for each word. With its code store it had about 20 200 gate equivalents, more than a fifth of the safety hardware. | One register is checked in each cycle (m_vlsit_timer_csr_edc.sv:343). All registers are checked within 69 cycles, far below the FTTI of 10 ms. The block now has about 5 900 gate equivalents. In the RTL for PARA_ASIL_TARGET 1 and 2. | SM-02 | u_csr_edc | not visible in the metrics | Keep it: fastest detection and simplest control. | Directed test 226: longest time to the alarm 72 cycles. FI-02 is not run yet. | done |
 
 ### Effect of further mechanisms
@@ -922,7 +931,7 @@ Start: CFG-3 ASIL D set
 
 | SPFM perm. | SPFM trans. | LFM | PMHF (FIT) | Area | Score | Failed gates |
 |---|---|---|---|---|---|---|
-| 99.63 % | 99.79 % | 91.77 % | 0.0102 | 106.41 % | 93.3 | none |
+| 99.63 % | 99.79 % | 91.77 % | 0.0102 | 106.64 % | 93.3 | none |
 
 CFG-3 reaches every gate (estimate).
 

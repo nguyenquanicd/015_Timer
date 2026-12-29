@@ -4,7 +4,7 @@ For the integrator of this element. The analysis behind it is in the safety spec
 
 | Item | Value |
 |---|---|
-| Version / date | 0.6 / 2026-12-29 |
+| Version / date | 0.7 / 2026-12-29 |
 | Capability | ASIL D |
 | Development | Safety Element out of Context (SEooC) |
 | Configuration | CFG-3 ASIL D set |
@@ -91,8 +91,8 @@ For each row with an error injection: bring the element into the state that the 
 | CFG-0 | none | FAIL | 0.00 % | 1.8078 | PARA_ASIL_TARGET = 0; reference point |
 | CFG-1 | SM-09, SM-10, SM-11 | FAIL | 0.00 % | 1.8057 | PARA_ASIL_TARGET = 0 with the external monitors and LBIST of the SoC |
 | CFG-2 | SM-01, SM-02, SM-03, SM-05, SM-08, SM-09, SM-10, SM-11 | FAIL | 88.17 % | 0.0953 | for comparison only; replaced by CFG-2A (REC-11) |
-| CFG-2A | SM-01, SM-02, SM-03, SM-05, SM-08, SM-06, SM-09, SM-10, SM-11 | FAIL | 93.49 % | 0.0721 | PARA_ASIL_TARGET = 1, with the external monitors and LBIST of the SoC |
-| CFG-3 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-09, SM-10, SM-11 | PASS | 106.41 % | 0.0102 | PARA_ASIL_TARGET = 2, with the external monitors and LBIST of the SoC |
+| CFG-2A | SM-01, SM-02, SM-03, SM-05, SM-08, SM-06, SM-09, SM-10, SM-11 | FAIL | 93.72 % | 0.0721 | PARA_ASIL_TARGET = 1, with the external monitors and LBIST of the SoC |
+| CFG-3 (this manual) | SM-01, SM-02, SM-03, SM-04, SM-05, SM-06, SM-07, SM-08, SM-09, SM-10, SM-11 | PASS | 106.64 % | 0.0102 | PARA_ASIL_TARGET = 2, with the external monitors and LBIST of the SoC |
 
 ## 6. Failure modes at the boundary
 

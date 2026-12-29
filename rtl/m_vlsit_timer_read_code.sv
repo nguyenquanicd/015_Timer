@@ -57,7 +57,9 @@ module m_vlsit_timer_read_code #(
   logic [63:0] w_head_time;
   logic [2:0][31:0] w_head_word;
   logic [LPARA_STS_CNT-1:0][31:0] w_sts_src;
-  logic [LPARA_STS_CNT-1:0] w_sts_en;
+  logic [2:0][7:0] w_head_code;
+  logic [2:0] w_head_sel;
+  logic [7:0] w_head_out;
   logic w_unused_sts;
   logic [7:0] w_sts_code;
   logic [7:0] reg_code;
@@ -93,17 +95,34 @@ module m_vlsit_timer_read_code #(
   // Selection by address: the part of the address is taken out of a stored code. An address
   // without a register selects nothing and gives the code of 0.
   assign w_in_map = (i_addr[15:9] == '0);
-  // Words of the queue head; each is selected only while the head is valid
+  // Words of the queue head
   assign w_head_time = 64'(i_queue_head[PARA_COUNTER_WIDTH-1:0]);
   assign w_head_word = {w_head_time, 1'b1, 26'd0, i_queue_head[PARA_COUNTER_WIDTH +: 5]};
   // The software view of these words is the path that this code checks, so it is not used here.
   assign w_unused_sts = (|i_sts[LPARA_IDX_CTAG +: 3]);
-  // Status words for the code, with the queue head from in front of its valid gates
-  assign w_sts_src = {i_sts[LPARA_STS_CNT-1:LPARA_IDX_CTAG+3], w_head_word,
+  // Status words for the code. The queue head has codes of its own, so its words are 0 here.
+  assign w_sts_src = {i_sts[LPARA_STS_CNT-1:LPARA_IDX_CTAG+3], 96'd0,
                       i_sts[LPARA_IDX_CTAG-1:0]};
-  // The words of the queue head count only while the head is valid
-  assign w_sts_en  = {{(LPARA_STS_CNT-LPARA_IDX_CTAG-3){1'b1}}, {3{i_cpu_valid}},
-                      {LPARA_IDX_CTAG{1'b1}}};
+  // Code of each word of the queue head, made in front of its valid gates. The valid flag is late,
+  // so it selects the finished code and not the word.
+  generate
+    for (genvar gen_word = 0; gen_word < 3; gen_word++) begin : gen_head_code
+      m_vlsit_timer_crc8 #(
+        .PARA_DATA_W (32'd32),
+        .PARA_INV    (32'd0)
+      ) u_head_code (
+        .i_data (w_head_word[gen_word]),
+        .o_code (w_head_code[gen_word])
+      );
+      // The word counts only while the head is valid
+      assign w_head_sel[gen_word] = w_in_map & i_cpu_valid &
+                                    (i_addr[8:2] == w_sts_ofs[LPARA_IDX_CTAG+gen_word]);
+    end
+  endgenerate
+  // Code of the selected head word, 0 without a record
+  assign w_head_out = ({8{w_head_sel[0]}} & w_head_code[0]) |
+                      ({8{w_head_sel[1]}} & w_head_code[1]) |
+                      ({8{w_head_sel[2]}} & w_head_code[2]);
   // One-hot selection of the code or the word
   always_comb begin : p_com_select
     w_cfg_code = '0;
@@ -113,8 +132,7 @@ module m_vlsit_timer_read_code #(
                                  ~(i_cfg_code[idx] ^ w_addr_code[idx]));
     for (int idx = 0; idx < LPARA_STS_CNT; idx++)
       w_sts_word = w_sts_word |
-                   ({32{w_in_map & w_sts_en[idx] & (i_addr[8:2] == w_sts_ofs[idx])}} &
-                    w_sts_src[idx]);
+                   ({32{w_in_map & (i_addr[8:2] == w_sts_ofs[idx])}} & w_sts_src[idx]);
   end
   m_vlsit_timer_crc8 #(
     .PARA_DATA_W (32'd32),
@@ -129,7 +147,7 @@ module m_vlsit_timer_read_code #(
     if (!i_rst_n_timer)
       reg_code <= '0;
     else if (i_rd_en)
-      reg_code <= w_cfg_code | w_sts_code;
+      reg_code <= w_cfg_code | w_sts_code | w_head_out;
   end
   // Code of the register word
   assign o_reg_code = reg_code;

@@ -346,8 +346,8 @@ module m_vlsit_timer_csr_edc #(
       w_scan_code     = w_scan_code | ({8{w_scan_sel[idx]}} & w_code[idx]);
     end
   end
-  // An injected error acts once, when its register is selected.
-  assign w_scan_inj = i_inj & (i_inj_idx == w_scan_ofs);
+  // An injected error acts once, in the clock in which the word of its register is compared.
+  assign w_scan_inj = i_inj & (i_inj_idx == reg_chk_ofs);
   // End of the request
   assign o_inj_done = w_scan_inj | w_evt_inj;
 
@@ -364,8 +364,8 @@ module m_vlsit_timer_csr_edc #(
       reg_scan_idx <= (reg_scan_idx == 7'(LPARA_CFG_CNT - 32'd1)) ? '0 : (reg_scan_idx + 1'b1);
       reg_chk_ofs  <= w_scan_ofs;
       reg_chk_word <= w_scan_word;
-      reg_chk_code <= w_scan_code ^ {7'd0, w_scan_inj};
-      reg_bad      <= (w_chk_code != reg_chk_code);
+      reg_chk_code <= w_scan_code;
+      reg_bad      <= (w_chk_code != (reg_chk_code ^ {7'd0, w_scan_inj}));
     end
   end
   m_vlsit_timer_crc8 #(

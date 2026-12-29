@@ -107,7 +107,7 @@
   logic [6:0] fi_bad_ofs = '1;   // word address of the last register with a wrong code
   int   fi_bad_n = 0;
   always @(posedge clk_tmr)
-    if (rst_n_tmr && `SAFE_TOP.u_csr_edc.w_chk_code !== `SAFE_TOP.u_csr_edc.reg_chk_code) begin
+    if (rst_n_tmr && `SAFE_TOP.u_csr_edc.w_chk_code !== (`SAFE_TOP.u_csr_edc.reg_chk_code ^ {7'd0, `SAFE_TOP.u_csr_edc.w_scan_inj})) begin
       fi_bad_ofs <= `SAFE_TOP.u_csr_edc.reg_chk_ofs; fi_bad_n <= fi_bad_n + 1;
     end
   // Inverts one bit of the stored code of register fi_code_idx.
