@@ -150,7 +150,7 @@ m_vlsit_rst_sync u_hs_timer_rst_sync (.i_clk_dst (i_clk_timer), .i_rst_n_src (w_
 - Mechanism of the crossing: `crossing_flop`
 - Risk if accepted: One configuration register can hold a wrong value after an APB reset in the middle of a write.
 - Condition that invalidates the verdict: The waiver holds only when the specification forbids every APB access at the start of a reset with `PARA_ASYNC` 1. This sentence must be added to REQ-RESET-001.
-- Owner: SoC integrator (to be confirmed)
+- Owner: SoC integrator (confirmed 2026-12-30)
 
 ### 7.3 `G-03` An APB access that starts before the internal reset release never ends
 
@@ -161,7 +161,7 @@ m_vlsit_rst_sync u_hs_timer_rst_sync (.i_clk_dst (i_clk_timer), .i_rst_n_src (w_
 - Mechanism of the crossing: `sync`
 - Risk if accepted: The bus stops after a reset if a manager starts too early.
 - Condition that invalidates the verdict: The waiver holds only when the specification requires that the first SETUP phase starts at least 4 APB clocks after the release of both resets. For two clocks the timer must also have left reset, or the first register access waits for it.
-- Owner: SoC integrator (to be confirmed)
+- Owner: SoC integrator (confirmed 2026-12-30)
 
 ### 7.4 `G-04` The record memories have no reset
 
@@ -172,7 +172,7 @@ m_vlsit_rst_sync u_hs_timer_rst_sync (.i_clk_dst (i_clk_timer), .i_rst_n_src (w_
 - Mechanism of the crossing: `none`
 - Risk if accepted: Software that reads the capture data register without a valid flag reads an undefined value.
 - Condition that invalidates the verdict: The waiver ends if a record is used without its valid flag.
-- Owner: RTL designer (to be confirmed)
+- Owner: RTL designer (confirmed 2026-12-30)
 
 **Audit sample.** `vlsit_review_gate.py sample` selected 1 of 4 findings. Every finding was traced to the RTL.
 

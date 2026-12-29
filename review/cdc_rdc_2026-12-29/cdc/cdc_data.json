@@ -100,7 +100,7 @@
    "verdict": "waive",
    "mechanism": "mux_datapath",
    "risk": "If the constraint is removed, the APB manager can sample read data that is still changing.",
-   "owner": "Integrator (to be confirmed)",
+   "owner": "Integrator (confirmed 2026-12-30)",
    "invalidation": "The waiver ends if the limit in m_vlsit_timer.sdc:68 is removed, or if a manager uses PRDATA without PREADY.",
    "traced": true,
    "sdc_command": "",
