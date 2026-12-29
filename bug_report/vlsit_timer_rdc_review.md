@@ -22,9 +22,9 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-002 | A reset of one side only leaves the stream handshake out of step | Medium | RTL defect | Fix RTL | Fix RTL | Fixed - awaiting regression |
-| BUG-003 | The reset rule does not name register accesses | Low | Specification ambiguity | Update document | Update document | Fixed - awaiting regression |
-| BUG-004 | An APB access that starts before the internal reset release never ends | Medium | Specification ambiguity | Update document | Update document | Fixed - awaiting regression |
+| BUG-002 | A reset of one side only leaves the stream handshake out of step | Medium | RTL defect | Fix RTL | Fix RTL | Closed |
+| BUG-003 | The reset rule does not name register accesses | Low | Specification ambiguity | Update document | Update document | Closed |
+| BUG-004 | An APB access that starts before the internal reset release never ends | Medium | Specification ambiguity | Update document | Update document | Closed |
 
 ## 2. Summary
 
@@ -37,7 +37,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Low | 1 |
 | Pending confirmation | 0 |
 | Engineer confirmed | 3 |
-| Closed | 0 |
+| Closed | 3 |
 
 ## 3. Bugs
 
@@ -67,8 +67,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Fix RTL |
 | Engineer | Nguyen Quan |
 | Date | 2026-12-29 |
-| Resolution | Corrected in the working tree, not committed: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
-| Status | Fixed - awaiting regression |
+| Resolution | Corrected in commit eb87e23: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
+| Status | Closed |
 
 ### BUG-003 The reset rule does not name register accesses
 
@@ -96,8 +96,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Update document |
 | Engineer | Nguyen Quan |
 | Date | 2026-12-29 |
-| Resolution | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). |
-| Status | Fixed - awaiting regression |
+| Resolution | Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). |
+| Status | Closed |
 
 ### BUG-004 An APB access that starts before the internal reset release never ends
 
@@ -125,8 +125,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Update document |
 | Engineer | Nguyen Quan |
 | Date | 2026-12-29 |
-| Resolution | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
-| Status | Fixed - awaiting regression |
+| Resolution | Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
+| Status | Closed |
 
 ## 4. Closing rules
 

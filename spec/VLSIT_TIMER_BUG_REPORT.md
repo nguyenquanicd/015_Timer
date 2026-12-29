@@ -18,33 +18,28 @@ Last update: 2026-12-30 by step `rdc_review`.
 | Low | 1 |
 | Pending confirmation | 0 |
 | Engineer confirmed | 4 |
-| Closed | 0 |
-| Open | 4 |
+| Closed | 4 |
+| Open | 0 |
 
 ## 2. Step reports
 
 | Step | Report | Last run | Bugs | Open | Pending | Closed |
 |---|---|---|---|---|---|---|
-| cdc_review | [vlsit_timer_cdc_review.md](../bug_report/vlsit_timer_cdc_review.md) | 2026-12-29 | 1 | 1 | 0 | 0 |
-| rdc_review | [vlsit_timer_rdc_review.md](../bug_report/vlsit_timer_rdc_review.md) | 2026-12-30 | 3 | 3 | 0 | 0 |
+| cdc_review | [vlsit_timer_cdc_review.md](../bug_report/vlsit_timer_cdc_review.md) | 2026-12-30 | 1 | 0 | 0 | 1 |
+| rdc_review | [vlsit_timer_rdc_review.md](../bug_report/vlsit_timer_rdc_review.md) | 2026-12-30 | 3 | 0 | 0 | 3 |
 
 ## 3. All bugs
 
 | Bug ID | Title | Severity | Classification | Step | Found on | Decision | Engineer | Decided on | Status | Resolution |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [BUG-001](../bug_report/vlsit_timer_cdc_review.md#bug-001-no-limit-for-the-delay-between-the-two-synchronizer-flops) | No limit for the delay between the two synchronizer flops | Medium | Constraint defect | cdc_review | 2026-12-29 | Fix SDC | Nguyen Quan | 2026-12-29 | Fixed - awaiting regression | Corrected in the working tree, not committed: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. |
-| [BUG-002](../bug_report/vlsit_timer_rdc_review.md#bug-002-a-reset-of-one-side-only-leaves-the-stream-handshake-out-of-step) | A reset of one side only leaves the stream handshake out of step | Medium | RTL defect | rdc_review | 2026-12-29 | Fix RTL | Nguyen Quan | 2026-12-29 | Fixed - awaiting regression | Corrected in the working tree, not committed: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
-| [BUG-003](../bug_report/vlsit_timer_rdc_review.md#bug-003-the-reset-rule-does-not-name-register-accesses) | The reset rule does not name register accesses | Low | Specification ambiguity | rdc_review | 2026-12-29 | Update document | Nguyen Quan | 2026-12-29 | Fixed - awaiting regression | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). |
-| [BUG-004](../bug_report/vlsit_timer_rdc_review.md#bug-004-an-apb-access-that-starts-before-the-internal-reset-release-never-ends) | An APB access that starts before the internal reset release never ends | Medium | Specification ambiguity | rdc_review | 2026-12-29 | Update document | Nguyen Quan | 2026-12-29 | Fixed - awaiting regression | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
+| [BUG-001](../bug_report/vlsit_timer_cdc_review.md#bug-001-no-limit-for-the-delay-between-the-two-synchronizer-flops) | No limit for the delay between the two synchronizer flops | Medium | Constraint defect | cdc_review | 2026-12-29 | Fix SDC | Nguyen Quan | 2026-12-29 | Closed | Corrected in commit eb87e23: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. |
+| [BUG-002](../bug_report/vlsit_timer_rdc_review.md#bug-002-a-reset-of-one-side-only-leaves-the-stream-handshake-out-of-step) | A reset of one side only leaves the stream handshake out of step | Medium | RTL defect | rdc_review | 2026-12-29 | Fix RTL | Nguyen Quan | 2026-12-29 | Closed | Corrected in commit eb87e23: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
+| [BUG-003](../bug_report/vlsit_timer_rdc_review.md#bug-003-the-reset-rule-does-not-name-register-accesses) | The reset rule does not name register accesses | Low | Specification ambiguity | rdc_review | 2026-12-29 | Update document | Nguyen Quan | 2026-12-29 | Closed | Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). |
+| [BUG-004](../bug_report/vlsit_timer_rdc_review.md#bug-004-an-apb-access-that-starts-before-the-internal-reset-release-never-ends) | An APB access that starts before the internal reset release never ends | Medium | Specification ambiguity | rdc_review | 2026-12-29 | Update document | Nguyen Quan | 2026-12-29 | Closed | Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
 
 ## 4. Open bugs by severity
 
-| Bug ID | Title | Severity | Step | Decision | Status |
-|---|---|---|---|---|---|
-| [BUG-001](../bug_report/vlsit_timer_cdc_review.md#bug-001-no-limit-for-the-delay-between-the-two-synchronizer-flops) | No limit for the delay between the two synchronizer flops | Medium | cdc_review | Fix SDC | Fixed - awaiting regression |
-| [BUG-002](../bug_report/vlsit_timer_rdc_review.md#bug-002-a-reset-of-one-side-only-leaves-the-stream-handshake-out-of-step) | A reset of one side only leaves the stream handshake out of step | Medium | rdc_review | Fix RTL | Fixed - awaiting regression |
-| [BUG-004](../bug_report/vlsit_timer_rdc_review.md#bug-004-an-apb-access-that-starts-before-the-internal-reset-release-never-ends) | An APB access that starts before the internal reset release never ends | Medium | rdc_review | Update document | Fixed - awaiting regression |
-| [BUG-003](../bug_report/vlsit_timer_rdc_review.md#bug-003-the-reset-rule-does-not-name-register-accesses) | The reset rule does not name register accesses | Low | rdc_review | Update document | Fixed - awaiting regression |
+No open bug.
 
 ## 5. History
 
@@ -73,5 +68,15 @@ Oldest first; rows are only appended.
 | 2026-12-29 | rdc_review | BUG-004 | Resolution | - -> Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
 | 2026-12-30 | rdc_review | [report](../bug_report/vlsit_timer_rdc_review.md) | Step run | 3 bug(s), 0 pending, 0 closed |
 | 2026-12-30 | rdc_review | BUG-002 | Resolution | Corrected in the working tree, not committed: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. -> Corrected in the working tree, not committed: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
+| 2026-12-30 | cdc_review | [report](../bug_report/vlsit_timer_cdc_review.md) | Step run | 1 bug(s), 0 pending, 1 closed |
+| 2026-12-30 | cdc_review | BUG-001 | Status | Fixed - awaiting regression -> Closed |
+| 2026-12-30 | cdc_review | BUG-001 | Resolution | Corrected in the working tree, not committed: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. -> Corrected in commit eb87e23: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. |
+| 2026-12-30 | cdc_review | BUG-002 | Status | Fixed - awaiting regression -> Closed |
+| 2026-12-30 | cdc_review | BUG-002 | Resolution | Corrected in the working tree, not committed: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. -> Corrected in commit eb87e23: `rtl/m_vlsit_timer_apb_stream.sv` (DEC-061). The method differs from the first proposal: the timer reset clears the toggles of both sides, and an APB reset leaves them as they are, so no reset reaches the running timer clock domain. Test 19 of `run_timer_top.py` fails on commit b19f027 and passes after the change, with 32 and 64 bits; 504 reset cases: 198 wrong before, 0 after. Full regression: 407 pass, 0 fail, 77 not applicable. |
+| 2026-12-30 | cdc_review | BUG-003 | Status | Fixed - awaiting regression -> Closed |
+| 2026-12-30 | cdc_review | BUG-003 | Resolution | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). -> Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-001 and section 7.3 (DEC-063). |
+| 2026-12-30 | cdc_review | BUG-004 | Status | Fixed - awaiting regression -> Closed |
+| 2026-12-30 | cdc_review | BUG-004 | Resolution | Corrected in the working tree, not committed: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. -> Corrected in commit eb87e23: `spec/VLSIT_TIMER_HDS.md` v0.29, REQ-RESET-003 and section 7.3 (DEC-063). Test 30 of `run_timer_top.py` covers the limit in all eleven configurations. |
+| 2026-12-30 | rdc_review | [report](../bug_report/vlsit_timer_rdc_review.md) | Step run | 3 bug(s), 0 pending, 3 closed |
 
 <!-- VLSIT_BUG_SUMMARY_END -->

@@ -22,7 +22,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-001 | No limit for the delay between the two synchronizer flops | Medium | Constraint defect | Fix SDC | Fix SDC | Fixed - awaiting regression |
+| BUG-001 | No limit for the delay between the two synchronizer flops | Medium | Constraint defect | Fix SDC | Fix SDC | Closed |
 
 ## 2. Summary
 
@@ -35,7 +35,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Low | 0 |
 | Pending confirmation | 0 |
 | Engineer confirmed | 1 |
-| Closed | 0 |
+| Closed | 1 |
 
 ## 3. Bugs
 
@@ -65,8 +65,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Fix SDC |
 | Engineer | Nguyen Quan |
 | Date | 2026-12-29 |
-| Resolution | Corrected in the working tree, not committed: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. |
-| Status | Fixed - awaiting regression |
+| Resolution | Corrected in commit eb87e23: `sdc/m_vlsit_timer.sdc`, first flop of each synchronizer limited to half a period (DEC-062). OpenSTA estimate, 32-bit and 64-bit two-clock netlists: 7 first flops found, worst slack 0.80 ns. |
+| Status | Closed |
 
 ## 4. Closing rules
 
