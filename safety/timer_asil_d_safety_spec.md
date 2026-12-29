@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Version / date | 0.8 / 2026-12-29 |
+| Version / date | 0.9 / 2026-12-29 |
 | Target | ASIL D |
-| Source specification | VLSIT_TIMER_HDS.md 0.27 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 and shorter paths (specification v0.27), PARA_ASIL_TARGET 2 |
+| Source specification | VLSIT_TIMER_HDS.md 0.28 and RTL of 015_Timer with the changes REC-09, REC-10, REC-14 and REC-15 and shorter paths (specification v0.28), PARA_ASIL_TARGET 2 |
 | Development | Safety Element out of Context (SEooC) |
 | Selected configuration | CFG-3 ASIL D set |
 | Result | PASS (estimate), score 93.3 |
@@ -18,7 +18,7 @@
 
 ## Tóm tắt tiếng Việt (Vietnamese summary)
 
-**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.27:**
+**Kết quả (ước tính, chưa phải bằng chứng sign-off), tính từ RTL của đặc tả v0.28:**
 
 | Cấu hình | Nội dung | ASIL B | ASIL D |
 |---|---|---|---|
@@ -29,7 +29,7 @@
 
 Số phần trăm là SPFM của lỗi vĩnh viễn, lấy ở mục tiêu an toàn (SG) yếu nhất. Báo cáo này xét mục tiêu ASIL D, tức `PARA_ASIL_TARGET` = 2, cấu hình CFG-3.
 
-**Thay đổi chính của bản 0.8:** chỉ cập nhật ước lượng timing (OI-08); RTL và các chỉ số an toàn không đổi.
+**Thay đổi chính của bản 0.8 và 0.9:** chỉ cập nhật ước lượng timing (OI-08); RTL và các chỉ số an toàn không đổi.
 
 **Bản 0.7:** hai đường logic dài của RTL được rút ngắn; các chỉ số an toàn gần như không đổi.
 
@@ -64,7 +64,7 @@ Parameter `PARA_ASIL_TARGET` selects the set of mechanisms at elaboration.
 
 Values 1 and 2 are different designs, so each has its own scan of the RTL, its own sizes and its own report. This file reports target ASIL D, value 2, configuration CFG-3.
 
-Changes from version 0.7:
+Changes from version 0.7 to 0.9:
 
 - A timing estimate with OpenSTA replaces the count of logic levels in OI-08. The RTL, the failure modes and all scores are unchanged.
 
@@ -904,7 +904,7 @@ The coverage counts detected faults against all dangerous faults; safe faults ar
 | OI-05 | The clock and reset buffers are not in the RTL; their size is an estimate. | physical design | share of the failure rate that the external monitors cover |
 | OI-06 | The SPFM counts the hardware of the mechanisms and the safe faults of unused registers in the total, as the method allows. Both raise the result. Section 8 gives the strict count. | safety manager | by the strict count the ASIL D set is only about 0.14 points above 99 % |
 | OI-07 | The safety hardware is larger than the function allows for by the assumed limit: 60 % more cells for ASIL B and 69 % for ASIL D than with value 0. | designer | far above the assumed area limit of 35 %, also after REC-09 and REC-15 |
-| OI-08 | A timing estimate with a generated library (inverter delay FO4 = 10 ps, one clock, no wires or corners) meets 600 MHz with a slack of 0.262 ns for ASIL B and 0.245 ns for ASIL D. The APB read outputs set the limit. PARA_ASYNC 1 was not timed. | designer | 600 MHz is an estimate only for the safety builds; sign-off synthesis and timing analysis needed |
+| OI-08 | A timing estimate with a generated library (inverter delay FO4 = 10 ps, one clock, no wires or corners) meets 600 MHz with a slack of 0.262 ns for ASIL B and 0.245 ns for ASIL D. The APB read outputs set the limit. PARA_ASYNC 1 is not possible in a safety build. | designer | 600 MHz is an estimate only for the safety builds; sign-off synthesis and timing analysis needed |
 | OI-09 | Half of the write decode faults are taken as wrong register and half as lost write. The same split is used for early and missing PREADY and for the DMA request. | designer | no effect on the write decode, because SM-02 finds both cases; small effect on the other two |
 | OI-10 | The sizes come from a netlist with generic gates, not from a cell library. The shares of the failure modes are measured in the same netlist by the output that the logic feeds. | designer | repeat with the netlist of the target library |
 | OI-11 | The model uses the older schema of the analysis tool. The tool asks for more data: failure modes at the ports, a split of responsibilities, more classes in the analysis of dependent failures, and methods and samples of the fault campaign. | safety manager | warnings only; the scores do not change, but an assessor will ask for this data |

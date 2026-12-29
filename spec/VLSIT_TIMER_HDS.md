@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "TIMER-IP-SPEC"
 title: "Configurable Multi-Channel Timer with Input Capture, Output Compare, PWM, and DMA Design Specification"
 ip_name: "m_vlsit_timer"
-version: "0.27"
+version: "0.28"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -43,6 +43,7 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.25 | 2026-12-29 | Smaller safety builds. Registers that a configuration does not use have no storage and read 0 (REC-09, new CSR workbook v0.22 with the same register addresses). `cfg_edc` checks one register in each clock (REC-15). The read code of the capture queue head comes from the word in front of the valid gates (REC-14). The PERIOD stage has no unused active value (REC-10). Changed REQ-SAFE-003, REQ-PARAM-001, 11.1, 11.3, 18.2, 18.4, TEST-026, TEST-027, TEST-029 and TEST-032; added DEC-055 to DEC-058. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 | 0.26 | 2026-12-29 | Two paths of the safety builds are shorter; no register, port or alarm changes. Each word of the capture queue head has a code tree of its own, and the valid flag selects the finished code. An injected register error acts at the compare and not at the selection of the register. Added DEC-059. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 | 0.27 | 2026-12-29 | Constraint file and timing estimate only; the RTL does not change. The paths from the APB address and select to the APB response have two clocks (DEC-060). A timing estimate with OpenSTA replaces the count of logic levels in section 13. |
+| 0.28 | 2026-12-29 | Constraint file and timing estimate only; the RTL does not change. The clock crossing limits now include the port selection of the stream bridge and the second name of its acknowledge flop. Timing estimate for `PARA_ASYNC` 1. |
 
 > **State of the RTL.** The RTL in `rtl/` contains everything that this document marks with `PARA_ASIL_TARGET` 1 or 2. `tmr_version` reports 0.23.0.
 
@@ -768,7 +769,20 @@ With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and t
 - **600 MHz is met in this estimate for all three values.** A process with FO4 = F ps needs F times the FO4 length, plus a margin for wires, corners and clock uncertainty.
 - The APB response outputs set the limit of the safety builds, because the constraints keep 60 % of the period for logic outside the IP. With value 1 the longest path starts at the read index of the capture burst. This flop drives 90 gates, which takes 0.187 ns of 0.405 ns. The estimate does not resize or copy flops; a synthesis tool can.
 - With value 0, `i_paddr_apb` and `i_psel_apb` reach the APB response outputs without a flop. APB holds them for the SETUP and the ACCESS phase, so the constraint file gives these paths two clocks (DEC-060). In a simulation with this selection one clock late, all six configurations with value 0 pass (189 pass, 0 fail, 63 not applicable); with two clocks late, tests fail.
-- `PARA_ASYNC` 1 was not timed.
+
+**Two clocks (`PARA_ASYNC` 1, 2026-12-29).** Same method, `PARA_ASIL_TARGET` 0, because safety builds have one clock only. Both clocks run at 600 MHz; the slack is for FO4 = 10 ps.
+
+| Path | Limit | Slack, 32-bit counter | Slack, 64-bit counter |
+|---|---|---|---|
+| APB clock to timer clock | One timer clock period | 1.351 ns | 1.321 ns |
+| Timer clock to APB clock | One APB clock period | 1.621 ns | 1.621 ns |
+| Inside the timer clock | 1.667 ns | 1.265 ns | 1.031 ns |
+| Inside the APB clock | 1.667 ns | 1.518 ns | 1.481 ns |
+| Ports, worst input or output with one clock | 0.667 ns inside the IP | 0.480 ns | 0.485 ns |
+
+- All limits are met, also with an APB clock of 200 and 435 MHz (32-bit counter; 435 MHz also with 64 bits) and with a timer clock of 200 MHz.
+- Every register that launches a clock crossing in the netlist has a limit in the constraint file, and no APB input reaches a timer clock flop directly. The check found two missing registers, `reg_cap_sel_apb` and `reg_cmp_sel_apb`, and one name that synthesis can remove: `reg_timer_req_seen` always equals `reg_ack_toggle_timer`. All three are in the file now.
+- This is a timing check of the crossings. It is not a CDC sign-off.
 
 No PPA sign-off claim is made. Clock gating shall not suppress required capture sampling or strand an outstanding DMA request.
 
@@ -808,7 +822,7 @@ Follow VLSIT RTL Design Rules v2 and IEEE 1800-2017 synthesizable subset. Naming
 | `m_vlsit_afifo_cell_sync` | Reused two-stage synchronizer for each asynchronous capture input and each APB/timer request or acknowledgement toggle crossing |
 | `m_vlsit_rst_sync` | Reused asynchronous-assert/synchronous-release reset synchronizer per clock domain |
 
-The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.27 on 2026-12-29:
+The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.28 on 2026-12-29:
 
 | Check | Result |
 |---|---|
@@ -817,7 +831,7 @@ The structural decomposition and module/port plan were approved by the designer 
 | Top-level simulation, eleven configurations | 394 runs pass, 0 fail, 68 not applicable |
 | Side-by-side simulation of `PARA_ASIL_TARGET` 0 with the v0.22 RTL, four configurations, three random seeds each | 0 differences in 12 runs |
 | Registers without a load, eight parameter sets with values 0, 1 and 2 | 0 findings |
-| Timing estimate with a generated library, `PARA_ASYNC` 0 | 600 MHz met for `PARA_ASIL_TARGET` 0, 1 and 2 (section 13) |
+| Timing estimate with a generated library | 600 MHz met for `PARA_ASIL_TARGET` 0, 1 and 2 with one clock, and for value 0 with two clocks (section 13) |
 | CDC, RDC, formal property check, synthesis with a real library, sign-off STA, coverage | Not run |
 
 **Modules of the safety builds (DEC-052, DEC-053).** They are not instantiated with `PARA_ASIL_TARGET` 0.
@@ -949,7 +963,7 @@ The coverage values in `safety/` stay estimates until a fault campaign on the ne
 
 ### 17.1 Timing constraints and budgets
 
-The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_timer.sdc` is a constraint template: its default clock period is 1.667 ns, the SoC can set other periods and the IO budget, and the file gives the limits for the clock crossings. It was run in OpenSTA for one clock only, as an estimate (section 13); the clock crossings of `PARA_ASYNC` 1 were not run.
+The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_timer.sdc` is a constraint template: its default clock period is 1.667 ns, the SoC can set other periods and the IO budget, and the file gives the limits for the clock crossings. It was run in OpenSTA for one and for two clocks, as an estimate (section 13).
 
 #### 17.1.1 Clock and analysis scenarios
 
@@ -972,7 +986,7 @@ The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_tim
 | Path | Constraint in the template | Reason |
 |---|---|---|
 | `i_capture_ch`, `i_dbg_halt`, reset inputs | False path | Each input ends at a synchronizer |
-| `PARA_ASYNC=1`, APB to timer: stream payload, CSR address, data and strobes, request bits | Maximum delay of one timer clock period; no hold check | The data is stable before the synchronized request is used |
+| `PARA_ASYNC=1`, APB to timer: stream payload and port selection, CSR address, data and strobes, request bits | Maximum delay of one timer clock period; no hold check | The data is stable before the synchronized request is used |
 | `PARA_ASYNC=1`, timer to APB: stream response, CSR read data, acknowledge bits | Maximum delay of one APB clock period; no hold check | The stream response drives PRDATA and PSLVERR directly and is stable before the synchronized acknowledge is used |
 
 Do not declare the two clocks asynchronous with `set_clock_groups`; this removes the delay limits. No multicycle path is approved.
@@ -1012,7 +1026,7 @@ Redundant logic only helps if it is still there after synthesis and layout. With
 
 ### 18.2 Safety mechanisms in the IP
 
-`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (now version 0.8) is written from the RTL, with block sizes measured in a netlist of generic gates.
+`PARA_ASIL_TARGET` selects the mechanisms. The safety goals, failure rates and scores are in `safety/`. They are estimates for a Safety Element out of Context with 4 capture inputs, 4 outputs and a 32-bit counter, and need the confirmation of the SoC safety owner. The RTL has the mechanisms since 2026-12-26; since 2026-12-27 `safety/` (now version 0.9) is written from the RTL, with block sizes measured in a netlist of generic gates.
 
 | Mechanism | 0 | 1 | 2 | What it does | Alarm bit | Reaction besides alarm and safe pins |
 |---|---|---|---|---|---|---|

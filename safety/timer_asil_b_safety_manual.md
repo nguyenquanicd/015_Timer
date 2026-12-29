@@ -4,7 +4,7 @@ For the integrator of this element. The analysis behind it is in the safety spec
 
 | Item | Value |
 |---|---|
-| Version / date | 0.8 / 2026-12-29 |
+| Version / date | 0.9 / 2026-12-29 |
 | Capability | ASIL B |
 | Development | Safety Element out of Context (SEooC) |
 | Configuration | CFG-2A ASIL B set |

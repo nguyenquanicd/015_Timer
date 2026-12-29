@@ -1,7 +1,7 @@
 # Project      : Timer IP
 # Author       : Nguyen Quan (user)
 # Date         : 2026-12-24
-# Description  : Constraint template of m_vlsit_timer (specification v0.27).
+# Description  : Constraint template of m_vlsit_timer (specification v0.28).
 #
 # The clock target is 600 MHz. Times are in ns. Set TIMER_ASYNC before you source this file;
 # set the other variables only to change their defaults.
@@ -9,8 +9,8 @@
 #   APB_PERIOD       period of i_clk_apb; default 1.667
 #   TIMER_PERIOD     period of i_clk_timer (used only when TIMER_ASYNC is 1); default 1.667
 #   IO_FRACTION      part of the period used outside the IP; default 0.6
-# This file was run in OpenSTA for TIMER_ASYNC 0 only, with a generated library (specification 13).
-# The clock crossings of TIMER_ASYNC 1 were not run. Check that every get_cells call finds its registers
+# This file was run in OpenSTA for TIMER_ASYNC 0 and 1, with a generated library (specification 13).
+# Check that every get_cells call finds its registers
 # after synthesis, because a tool can rename or merge them.
 
 if {![info exists TIMER_ASYNC]} { error "Set TIMER_ASYNC to 0 or 1" }
@@ -57,13 +57,14 @@ set_false_path -from [get_ports {i_capture_ch[*] i_dbg_halt i_rst_n_apb i_rst_n_
 # qualified by a synchronized request, so their delay needs a limit. The two-stage synchronizer
 # gives the data at least one destination period more than the request.
 if {$TIMER_ASYNC} {
-  # APB to timer: stream payload and CSR address, data and strobes; request bits.
-  set a2t [get_cells -hierarchical -regexp {.*(reg_payload_apb|reg_req_toggle_apb|reg_rd_req|reg_wr_req|reg_addr|reg_wdata|reg_wstrb)(_reg)?(\[[0-9]+\])?}]
+  # APB to timer: stream payload and port selection, CSR address, data and strobes; request bits.
+  set a2t [get_cells -hierarchical -regexp {.*(reg_payload_apb|reg_cap_sel_apb|reg_cmp_sel_apb|reg_req_toggle_apb|reg_rd_req|reg_wr_req|reg_addr|reg_wdata|reg_wstrb)(_reg)?(\[[0-9]+\])?}]
   set_max_delay $TIMER_PERIOD -from $a2t -to [get_clocks CLK_TIMER]
   set_false_path -hold -from $a2t -to [get_clocks CLK_TIMER]
 
   # Timer to APB: stream response (drives PRDATA and PSLVERR directly), CSR read data, acknowledges.
-  set t2a [get_cells -hierarchical -regexp {.*(reg_response_timer|reg_ack_toggle_timer|reg_rdata|reg_rd_req_reg_dly|reg_wr_req_reg_dly)(_reg)?(\[[0-9]+\])?}]
+  # reg_timer_req_seen always equals reg_ack_toggle_timer; synthesis can merge them under one name.
+  set t2a [get_cells -hierarchical -regexp {.*(reg_response_timer|reg_ack_toggle_timer|reg_timer_req_seen|reg_rdata|reg_rd_req_reg_dly|reg_wr_req_reg_dly)(_reg)?(\[[0-9]+\])?}]
   set_max_delay $APB_PERIOD -from $t2a -to [get_clocks CLK_APB]
   set_false_path -hold -from $t2a -to [get_clocks CLK_APB]
 }
