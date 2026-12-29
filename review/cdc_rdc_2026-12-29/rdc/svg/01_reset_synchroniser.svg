@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="906" height="607" viewBox="15 -1 906 607" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="15" y="-1" width="906" height="607" fill="#FFFFFF"/>
+<rect x="180" y="180" width="255" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="307.5" y="232" text-anchor="middle">flop 1 (async assert)</text>
+<rect x="510" y="180" width="255" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="637.5" y="232" text-anchor="middle">flop 2 (sync deassert)</text>
+<text x="49" y="50" text-anchor="start">Reset mechanism: sync</text>
+<text x="49" y="83" text-anchor="start">crossings: R-09</text>
+<text x="229" y="164" text-anchor="start">reset in</text>
+<text x="544" y="314" text-anchor="start">dest clock</text>
+<text x="49" y="449" text-anchor="start">deassertion leaves the second stage on a dest-clock edge; assertion is asynchronous</text>
+<text x="49" y="569" text-anchor="start">evidence: m_vlsit_timer_clk_rst.sv:44</text>
+<path d="M 435 225 L 510 225" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="510,225 498,231 498,219" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 120 225 L 180 225" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="180,225 168,231 168,219" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 637.5 300 L 637.5 270" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="637.5,270 643.5,282 631.5,282" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 637.5 300 L 690 330" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="690,330 676.604,329.256 682.558,318.837" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

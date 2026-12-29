@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1236" height="607" viewBox="15 -1 1236 607" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="15" y="-1" width="1236" height="607" fill="#FFFFFF"/>
+<rect x="180" y="195" width="240" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="300" y="247" text-anchor="middle">source flop (domain A)</text>
+<rect x="630" y="195" width="240" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="750" y="247" text-anchor="middle">dest flop (domain B)</text>
+<text x="49" y="50" text-anchor="start">Reset mechanism: crossing_flop</text>
+<text x="49" y="83" text-anchor="start">crossings: R-03, R-04, R-05, R-06, R-07, R-08</text>
+<text x="454" y="224" text-anchor="start">level only</text>
+<text x="649" y="314" text-anchor="start">own reset from domain B</text>
+<text x="49" y="449" text-anchor="start">safe only for a level that is stable before the destination leaves reset</text>
+<text x="49" y="569" text-anchor="start">evidence: m_vlsit_csr_timer.sv:1423, m_vlsit_csr_timer.sv:1463, m_vlsit_csr_timer.sv:1246, m_vlsit_csr_timer.sv:3890</text>
+<path d="M 420 240 L 630 240" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="630,240 618,246 618,234" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

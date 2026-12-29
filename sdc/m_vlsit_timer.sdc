@@ -1,7 +1,7 @@
 # Project      : Timer IP
 # Author       : Nguyen Quan (user)
-# Date         : 2026-12-24
-# Description  : Constraint template of m_vlsit_timer (specification v0.28).
+# Date         : 2026-12-29
+# Description  : Constraint template of m_vlsit_timer (specification v0.29).
 #
 # The clock target is 600 MHz. Times are in ns. Set TIMER_ASYNC before you source this file;
 # set the other variables only to change their defaults.
@@ -52,6 +52,12 @@ set_false_path -to [get_ports {o_clk_timer_mon o_rst_n_apb_mon o_rst_n_timer_mon
 # Asynchronous inputs: each one ends at a synchronizer cell.
 set_false_path -from [get_ports {i_capture_ch[*] i_dbg_halt i_rst_n_apb i_rst_n_timer}]
 
+# First flop of each synchronizer that has two separate flops. Half a period stays free, so that an
+# unstable first flop can settle before the second flop samples it.
+set sync1 [get_cells -hierarchical -regexp {.*u_dont_touch_dff_0([/.].*)?}]
+set_max_delay [expr {0.5 * $tmr_per}] -from $sync1 -to [get_clocks $tmr_clk]
+if {$TIMER_ASYNC} { set_max_delay [expr {0.5 * $APB_PERIOD}] -from $sync1 -to [get_clocks CLK_APB] }
+
 # ---------------------------------------------------------------- clock crossings (PARA_ASYNC=1)
 # Do not use set_clock_groups or a false path between the clocks: the data buses below are
 # qualified by a synchronized request, so their delay needs a limit. The two-stage synchronizer
@@ -67,4 +73,9 @@ if {$TIMER_ASYNC} {
   set t2a [get_cells -hierarchical -regexp {.*(reg_response_timer|reg_ack_toggle_timer|reg_timer_req_seen|reg_rdata|reg_rd_req_reg_dly|reg_wr_req_reg_dly)(_reg)?(\[[0-9]+\])?}]
   set_max_delay $APB_PERIOD -from $t2a -to [get_clocks CLK_APB]
   set_false_path -hold -from $t2a -to [get_clocks CLK_APB]
+
+  # The reset synchronizer of the stream toggles in the APB clock takes the timer reset.
+  set rst_src [get_cells -hierarchical -regexp {.*u_timer_rst_sync([/.].*)?}]
+  set rst_tgl [get_cells -hierarchical -regexp {.*u_tgl_rst_sync([/.].*)?}]
+  set_false_path -from $rst_src -to $rst_tgl
 }

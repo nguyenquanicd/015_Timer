@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1236" height="607" viewBox="15 -1 1236 607" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="15" y="-1" width="1236" height="607" fill="#FFFFFF"/>
+<rect x="150" y="150" width="240" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="270" y="202" text-anchor="middle">requester A</text>
+<rect x="750" y="150" width="240" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="870" y="202" text-anchor="middle">completer B</text>
+<text x="49" y="50" text-anchor="start">CDC mechanism: handshake</text>
+<text x="49" y="83" text-anchor="start">crossings: X-01, X-02, X-03, X-04</text>
+<text x="454" y="164" text-anchor="start">req (A to B)</text>
+<text x="454" y="359" text-anchor="start">ack (B to A)</text>
+<text x="49" y="494" text-anchor="start">req and ack each cross through a two-flop synchroniser; the ack closes the handshake</text>
+<text x="49" y="569" text-anchor="start">evidence: m_vlsit_csr_timer.sv:1426, m_vlsit_csr_timer.sv:1447, m_vlsit_csr_timer.sv:1465, m_vlsit_csr_timer.sv:1483</text>
+<path d="M 390 180 L 750 180" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="750,180 738,186 738,174" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 750 375 L 390 375" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="390,375 402,369 402,381" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

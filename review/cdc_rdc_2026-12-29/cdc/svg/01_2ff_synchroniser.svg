@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="607" viewBox="15 -1 1080 607" font-family="Arial, Helvetica, sans-serif" font-size="18">
+<rect x="15" y="-1" width="1080" height="607" fill="#FFFFFF"/>
+<rect x="180" y="195" width="225" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="292.5" y="247" text-anchor="middle">source flop (A)</text>
+<rect x="510" y="195" width="225" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="622.5" y="247" text-anchor="middle">sync flop 1 (B)</text>
+<rect x="840" y="195" width="225" height="90" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+<text x="952.5" y="247" text-anchor="middle">sync flop 2 (B)</text>
+<text x="49" y="50" text-anchor="start">CDC mechanism: sync_2ff</text>
+<text x="49" y="83" text-anchor="start">crossings: X-15, X-16, X-17</text>
+<text x="454" y="374" text-anchor="start">B clock</text>
+<text x="49" y="479" text-anchor="start">two flops in the destination domain: metastability is removed</text>
+<text x="49" y="569" text-anchor="start">evidence: m_vlsit_timer_pin_sync.sv:33, m_vlsit_timer_pin_sync.sv:46, m_vlsit_timer_cap_dup.sv:49</text>
+<path d="M 405 240 L 510 240" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="510,240 498,246 498,234" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 735 240 L 840 240" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="840,240 828,246 828,234" fill="#000000" stroke="#000000" stroke-width="1"/>
+<path d="M 622.5 375 L 622.5 285" fill="none" stroke="#000000" stroke-width="2.0"/>
+<polygon points="622.5,285 628.5,297 616.5,297" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

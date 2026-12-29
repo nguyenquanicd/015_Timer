@@ -3,7 +3,7 @@ document_type: asic_ip_design_specification
 document_id: "TIMER-IP-SPEC"
 title: "Configurable Multi-Channel Timer with Input Capture, Output Compare, PWM, and DMA Design Specification"
 ip_name: "m_vlsit_timer"
-version: "0.28"
+version: "0.29"
 status: "Draft"
 language: "SystemVerilog IEEE 1800-2017"
 rtl_rules: "VLSIT_RTL_Design_Rule.md"
@@ -44,6 +44,7 @@ Normative design contract for the timer architecture. Requirement words shall, s
 | 0.26 | 2026-12-29 | Two paths of the safety builds are shorter; no register, port or alarm changes. Each word of the capture queue head has a code tree of its own, and the valid flag selects the finished code. An injected register error acts at the compare and not at the selection of the register. Added DEC-059. With `PARA_ASIL_TARGET` 0 nothing changes. `tmr_version` stays 0.23.0. |
 | 0.27 | 2026-12-29 | Constraint file and timing estimate only; the RTL does not change. The paths from the APB address and select to the APB response have two clocks (DEC-060). A timing estimate with OpenSTA replaces the count of logic levels in section 13. |
 | 0.28 | 2026-12-29 | Constraint file and timing estimate only; the RTL does not change. The clock crossing limits now include the port selection of the stream bridge and the second name of its acknowledge flop. Timing estimate for `PARA_ASYNC` 1. |
+| 0.29 | 2026-12-29 | Corrections from the clock and reset crossing review (`review/cdc_rdc_2026-12-29`). BUG-002: with `PARA_ASYNC` 1 a reset of one side no longer leaves the stream handshake out of step (DEC-061). BUG-001: the constraint file limits the delay between the two flops of a synchronizer (DEC-062). BUG-003 and BUG-004: REQ-RESET-001 covers every APB access, and the new REQ-RESET-003 says when the first access may start. Builds with `PARA_ASYNC` 0, and so all safety builds, have the same logic as before. No register or port changes; `tmr_version` stays 0.23.0. |
 
 > **State of the RTL.** The RTL in `rtl/` contains everything that this document marks with `PARA_ASIL_TARGET` 1 or 2. `tmr_version` reports 0.23.0.
 
@@ -220,9 +221,10 @@ Naming rule: default vlsit-rtl-generator naming v2, VLSIT_RTL_Design_Rule.md v2,
 | REQ-INT-001 | One aggregated IRQ shall report enabled pending causes. | User decision | All | IRQ test |
 | REQ-INT-002 | Per-channel and update causes shall have identifiable status/enable state. | User decision | All | Cause/mask test |
 | REQ-INT-003 | Interrupt raw status shall be set-dominant: if a hardware event and software W1C clear target the same cause on one timer clock edge, the new event shall remain pending. | User decision, DEC-036 | Interrupt raw status | W1C/event collision test |
-| REQ-RESET-001 | Each active-low APB and timer reset shall assert asynchronously and deassert synchronously within its own clock domain. Reset shall clear local APB-stream CDC request/acknowledge state; the SoC shall quiesce DMA and avoid a pending APB stream access before asserting either reset. | User decision | All | Reset and RDC checks |
+| REQ-RESET-001 | Each active-low APB and timer reset shall assert asynchronously and deassert synchronously within its own clock domain. With `PARA_ASYNC` 1 the timer reset shall clear the APB-stream request and acknowledge toggles on both sides, and an APB reset shall clear only the APB access state, so that the two toggles are equal after a reset of one side alone. The SoC shall quiesce DMA and shall have no APB access in progress, neither a stream access nor a register access, when it asserts either reset. | User decision, DEC-061 | All | Reset and RDC checks, TEST-033 |
+| REQ-RESET-003 | The SoC shall start the first APB SETUP phase at least 4 APB clock cycles after the release of both reset inputs. An access that starts earlier can get no PREADY. With `PARA_ASYNC` 1 an access to a register or a stream port that starts while the timer clock domain is still in reset waits until that reset is released. | User decision, DEC-063 | All | TEST-034 |
 | REQ-RESET-002 | Reset shall disable the timer and channels, select up-counting, set each capture filter to divider /1 and one confirming sample, empty queues, clear interrupt raw/enable state, and drive timer outputs low. | User decision | Reset | Reset-value inspection and simulation |
-| REQ-SAFE-001 | `PARA_ASIL_TARGET` shall select the mechanisms of section 18.2: 0 none, 1 the ASIL B set, 2 the ASIL D set. With value 0 no output shall differ from version 0.22 in any cycle, except the value of `tmr_version`; the added outputs shall be constant 0. | HSR-15, DEC-046 | All | Regression and equivalence check |
+| REQ-SAFE-001 | `PARA_ASIL_TARGET` shall select the mechanisms of section 18.2: 0 none, 1 the ASIL B set, 2 the ASIL D set. With value 0 no output shall differ from version 0.22 in any cycle, except the value of `tmr_version` and, with `PARA_ASYNC` 1, the stream answers after a reset of one side alone (DEC-061); the added outputs shall be constant 0. | HSR-15, DEC-046 | All | Regression and equivalence check |
 | REQ-SAFE-002 | The timing core and the raw interrupt flags shall run in lockstep (SM-01); with value 2 also the control logic (SM-04). A lockstep region shall have one clock, no synchronizer inside, and only inputs and outputs of that clock. The copy shall get its inputs and its reset release 2 cycles late and shall be compared with the main outputs delayed by 2 cycles. The functional outputs shall not be delayed. | HSR-01, HSR-02, HSR-03 | CFG-ASIL-B, CFG-ASIL-D | Fault injection; structural and CDC review |
 | REQ-SAFE-003 | Every writable configuration register shall have a CRC-8 code that is made from the checked write data and the register address, and that is checked behind the register outputs (SM-02). One register is checked in each clock, in turn, so each register is checked once in 69 clocks. A wrong register or code shall activate the alarm within 76 clocks. The check of a register shall use the fixed address of that register. The write event and address that the timing cores get shall be compared in every clock with an event made from the checked request; a difference shall raise `cfg_edc`. | HSR-04, REC-12, REC-13 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
 | REQ-SAFE-004 | Each capture and compare/update record shall carry a CRC-8 over its tag, its value and a sequence count that both sides keep and that is not sent (SM-03). A wrong capture record shall be read with PSLVERR; a batch with a wrong record shall not change any timing value. | HSR-05 | CFG-ASIL-B, CFG-ASIL-D | Fault injection |
@@ -374,7 +376,7 @@ Each DMA group has one req/ack pair, a 4-phase level handshake. (1) The Timer ra
 
 Optional adapter: a DMA-330 peripheral request interface is obtained outside this IP. Convert `o_dma_*_req` into `drvalid` with `drtype=BURST` and `drlast=0` (hold `drvalid` until `drready`), and convert the DMA-330 burst-complete acknowledgement (`davalid` with `datype=BURST`) into `i_dma_*_ack` held until req is low. DMA-330 flush is not used; recovery is the CSR clear. The adapter is an SoC integration choice and is not part of this IP.
 
-For `PARA_ASYNC=1`, each APB stream access is one CDC transaction, not a DMA-record transaction. During an APB access to 0x0200 or 0x0204, the APB side captures `{PADDR, PWRITE, PWDATA, PSTRB}` in `reg_payload_apb`, toggles `reg_req_toggle_apb`, and holds the tuple unchanged until completion. The request toggle passes through the reused `m_vlsit_afifo_cell_sync` into `w_req_toggle_timer_sync`. After detecting a new toggle value, the timer side samples the stable payload and performs exactly one read or write beat. It stores `{PRDATA, PSLVERR}` in `reg_response_timer` and toggles `reg_ack_toggle_timer`; that response remains stable until the next request is accepted. The acknowledgement toggle passes back through the synchronizer into `w_ack_toggle_apb_sync`. APB returns the saved response and asserts PREADY only after that matching acknowledgement is observed. Only one APB stream beat may be outstanding. Capture-record reservation and compare/update burst staging remain in the timer domain, and their lifetime still ends only at the specified DMA burst acknowledgement. A stream access remains stalled if the timer clock is stopped; the SoC shall keep the timer clock running until the access completes. In `PARA_ASYNC=0`, both sides share a physical clock: the APB SETUP phase loads the same payload flops, and the beat runs in the ACCESS phase without an added wait state. The CDC control toggles reset to the same value in both domains.
+For `PARA_ASYNC=1`, each APB stream access is one CDC transaction, not a DMA-record transaction. During an APB access to 0x0200 or 0x0204, the APB side captures `{PADDR, PWRITE, PWDATA, PSTRB}` in `reg_payload_apb`, toggles `reg_req_toggle_apb`, and holds the tuple unchanged until completion. The request toggle passes through the reused `m_vlsit_afifo_cell_sync` into `w_req_toggle_timer_sync`. After detecting a new toggle value, the timer side samples the stable payload and performs exactly one read or write beat. It stores `{PRDATA, PSLVERR}` in `reg_response_timer` and toggles `reg_ack_toggle_timer`; that response remains stable until the next request is accepted. The acknowledgement toggle passes back through the synchronizer into `w_ack_toggle_apb_sync`. APB returns the saved response and asserts PREADY only after that matching acknowledgement is observed. Only one APB stream beat may be outstanding. Capture-record reservation and compare/update burst staging remain in the timer domain, and their lifetime still ends only at the specified DMA burst acknowledgement. A stream access remains stalled if the timer clock is stopped; the SoC shall keep the timer clock running until the access completes. In `PARA_ASYNC=0`, both sides share a physical clock: the APB SETUP phase loads the same payload flops, and the beat runs in the ACCESS phase without an added wait state. The CDC control toggles reset to the same value in both domains: the timer reset clears them on both sides through `u_tgl_rst_sync`, and an APB reset leaves them as they are. After an APB reset that cut an access, a new request waits until the old one is answered.
 
 The top-level APB dispatcher shall route local offsets 0x0200 and 0x0204 exclusively to `m_vlsit_timer_apb_stream`; all other offsets shall go to the generated `m_vlsit_csr_timer` wrapper. A response mux shall return only the selected target's PREADY, PRDATA, and PSLVERR. The generated CSR's aligned-unmapped behavior shall not consume either stream offset. For example, a read of 0x0200 takes the capture stream path and waits for the timer-domain response; it does not return the generated CSR's default zero value.
 
@@ -452,6 +454,13 @@ The Timer top exposes static `PARA_ASYNC`, default 0, and passes that value to t
 ### 7.3 Reset domains and sequencing
 
 Separate active-low APB and timer resets use one `m_vlsit_rst_sync` per domain for asynchronous assertion and synchronous local release. When `PARA_ASYNC=0`, either reset input resets the CSR and the timer core together. When `PARA_ASYNC=1`, each input resets only its own domain, and the CSR registers belong to the timer domain. Reset clears counter, valid/occupancy, interrupt pending, DMA request state, and snapshot-valid state; FIFO payload need not reset. Timer outputs are low at reset/idle. The SoC must quiesce DMA before asserting reset; an in-flight burst may abort and queued data may be lost.
+
+With `PARA_ASYNC=1` the toggles of the stream handshake have a reset synchronizer of their own in the APB clock, `u_tgl_rst_sync`, which follows the timer reset. A reset of only one side therefore leaves both toggles equal and causes no operation in the timer.
+
+| Rule for the SoC | Reason |
+|---|---|
+| No APB access is in progress when a reset is asserted | With `PARA_ASYNC=1` an APB reset clears the address and data flops at once, while the timer clock domain can be sampling them |
+| The first SETUP phase starts at least 4 APB clock cycles after the release of both resets | The internal reset is released a few clocks after the input. The IP does not see a SETUP phase in this time, and PREADY then stays 0 |
 
 ### 7.4 Power intent
 
@@ -732,7 +741,7 @@ The addresses 0x0190 to 0x01AC exist only with `PARA_ASIL_TARGET` 1 or 2. With v
 | DMA protocol / clear | ack before the burst is complete, ack with an invalid record, ack with no request, or a clear request | The first three raise `dperr`, do not pop or commit, drop req, and hold the group in an error state; software sets `cap_clr`/`cmp_clr`, the Timer discards local queue/transaction state, waits for FIFO reset-busy completion, and loads 0 into the bit | Stop the DMA, clear, then reinitialize the DMA program |
 | New timing value completes in the update clock | A PERIOD, compare, timeout or one-pulse-width write completes in the clock that activates an older pending value | The older value becomes active and the new value stays pending until the next activation | None needed |
 | Interrupt event and W1C clear on same cycle | A hardware event and software clear target the same raw cause | Set-dominant: the new event remains pending after the clear | Service the cause and clear it again after the event is handled |
-| Reset coincident with an event or write | A local active-low reset is asserted | Reset dominates and clears the local sticky state; the SoC must quiesce DMA and APB stream accesses before reset | Release reset synchronously and reinitialize |
+| Reset coincident with an event or write | A local active-low reset is asserted | Reset dominates and clears the local sticky state; the SoC must quiesce DMA and all APB accesses before reset | Release reset synchronously and reinitialize |
 | Safety: lockstep difference (SM-01, SM-04) | Comparator, every clock | Alarm; pins at the safe level. An access that is open when `dcls_ctrl` is latched ends with PSLVERR | Section 11.2; reset the IP when the alarm comes back |
 | Safety: wrong register code (SM-02) | Code check, one register in each clock, every register once in 69 clocks | Alarm `cfg_edc`; pins at the safe level | Stop the timer, write all configuration registers again, clear |
 | Safety: wrong capture record (SM-03) | Check when the record is read | PSLVERR on each word of the record; alarm `rec_cap`; pins at the safe level | Set `cap_clr`, which also restarts the sequence count on both sides, then clear |
@@ -774,13 +783,15 @@ With `PARA_ASIL_TARGET` 1 or 2 every APB transfer has one more wait state, and t
 
 | Path | Limit | Slack, 32-bit counter | Slack, 64-bit counter |
 |---|---|---|---|
-| APB clock to timer clock | One timer clock period | 1.351 ns | 1.321 ns |
+| APB clock to timer clock | One timer clock period | 1.347 ns | 1.320 ns |
 | Timer clock to APB clock | One APB clock period | 1.621 ns | 1.621 ns |
-| Inside the timer clock | 1.667 ns | 1.265 ns | 1.031 ns |
-| Inside the APB clock | 1.667 ns | 1.518 ns | 1.481 ns |
-| Ports, worst input or output with one clock | 0.667 ns inside the IP | 0.480 ns | 0.485 ns |
+| Inside the timer clock | 1.667 ns | 1.273 ns | 1.062 ns |
+| Inside the APB clock | 1.667 ns | 1.500 ns | 1.531 ns |
+| Ports, worst input or output with one clock | 0.667 ns inside the IP | 0.485 ns | 0.479 ns |
 
-- All limits are met, also with an APB clock of 200 and 435 MHz (32-bit counter; 435 MHz also with 64 bits) and with a timer clock of 200 MHz.
+- The limit of half a period between the two flops of a synchronizer (DEC-062) is met with 0.803 ns of slack, also in one-clock builds with `PARA_ASIL_TARGET` 0, 1 and 2. The rows for paths inside one clock do not count these paths.
+- The table is for v0.29. The reset paths were not timed, because the estimate has no reset tree.
+- All limits are met. v0.28 also met them with an APB clock of 200 and 435 MHz (32-bit counter; 435 MHz also with 64 bits) and with a timer clock of 200 MHz.
 - Every register that launches a clock crossing in the netlist has a limit in the constraint file, and no APB input reaches a timer clock flop directly. The check found two missing registers, `reg_cap_sel_apb` and `reg_cmp_sel_apb`, and one name that synthesis can remove: `reg_timer_req_seen` always equals `reg_ack_toggle_timer`. All three are in the file now.
 - This is a timing check of the crossings. It is not a CDC sign-off.
 
@@ -822,17 +833,19 @@ Follow VLSIT RTL Design Rules v2 and IEEE 1800-2017 synthesizable subset. Naming
 | `m_vlsit_afifo_cell_sync` | Reused two-stage synchronizer for each asynchronous capture input and each APB/timer request or acknowledgement toggle crossing |
 | `m_vlsit_rst_sync` | Reused asynchronous-assert/synchronous-release reset synchronizer per clock domain |
 
-The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.28 on 2026-12-29:
+The structural decomposition and module/port plan were approved by the designer on 2026-11-03; implementation follows this hierarchy. The source set is `rtl/filelist.f`. Status of v0.29 on 2026-12-29:
 
 | Check | Result |
 |---|---|
 | Verilator lint, six configurations | 0 errors, 19 warnings: 17 in the common library and 2 in the generated CSR file |
 | VLSIT RTL rule check | 0 errors, 221 warnings: 165 naming and named constants, 47 comments and 7 simulation-only branches in the generated CSR file, 2 reset-release flops of the lockstep copies |
-| Top-level simulation, eleven configurations | 394 runs pass, 0 fail, 68 not applicable |
+| Top-level simulation, eleven configurations | 407 runs pass, 0 fail, 77 not applicable |
 | Side-by-side simulation of `PARA_ASIL_TARGET` 0 with the v0.22 RTL, four configurations, three random seeds each | 0 differences in 12 runs |
 | Registers without a load, eight parameter sets with values 0, 1 and 2 | 0 findings |
 | Timing estimate with a generated library | 600 MHz met for `PARA_ASIL_TARGET` 0, 1 and 2 with one clock, and for value 0 with two clocks (section 13) |
-| CDC, RDC, formal property check, synthesis with a real library, sign-off STA, coverage | Not run |
+| Reset simulation with two clocks, 3 clock ratios | Reset of one side or of both while the bus is idle: 0 wrong results in 504 runs (198 in v0.28). Timer reset during a register write: 0 wrong results in 420 runs |
+| CDC and RDC review from the netlist | Done for v0.28 (`review/cdc_rdc_2026-12-29`); its four bugs are corrected in v0.29. No commercial CDC or RDC tool was run |
+| Formal property check, synthesis with a real library, sign-off STA, coverage | Not run |
 
 **Modules of the safety builds (DEC-052, DEC-053).** They are not instantiated with `PARA_ASIL_TARGET` 0.
 
@@ -903,6 +916,8 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 | TEST-030 | SAFE-007 | Stuck synchronizer raises the alarm; random edges with one cycle of difference raise none | Fault injection, random simulation |
 | TEST-031 | SAFE-008, SAFE-011 | Set and clear in the same clock; both rails; priority over force control; safe level 0 and 1 for each pin; observation outputs | Directed simulation |
 | TEST-032 | SAFE-010 | Inject into each checker and each `idx`; each refusal condition; no functional output changes except the safe pin levels and the PSLVERR of the test access. With the check counter stopped, a request to `cfg_edc` stays armed and gives no alarm | Directed simulation |
+| TEST-033 | IF-003, RESET-001 | With unrelated clocks, reset only the timer side or only the APB side after 0 to 3 stream accesses. Each later access gets its own answer after a full handshake, also an access that starts during the timer reset; DMA traffic then works | Directed simulation |
+| TEST-034 | RESET-003 | First register write, register read and stream read 4 to 8 clocks after the release of both resets | Directed simulation |
 
 **Status of TEST-023 to TEST-032 (2026-12-26).** `tb_timer_top_safe.svh` implements them as tests 223 to 232, 330 and 331 of `run_timer_top.py`. In the safety builds the testbench sends legal codes with every access, checks every read code against its own CRC model, and reports each alarm that a test does not expect.
 
@@ -921,7 +936,7 @@ Verify APB4, synchronous/asynchronous APB-core profiles, all `LPARA_CHANNEL_COUN
 
 The coverage values in `safety/` stay estimates until a fault campaign on the netlist confirms them.
 
-`verification/env/tb_timer_top.sv` implements directed tests at the top level; `run_timer_top.py` runs them in eleven configurations, five of them safety builds. They cover the defects PB-01 to PB-18 of `review/impl_2026-12-23` (PB-09 is checked on the netlist) and TEST-022. They do not replace the full plan above, and the assertions and coverage below are not implemented.
+`verification/env/tb_timer_top.sv` implements directed tests at the top level; `run_timer_top.py` runs them in eleven configurations, five of them safety builds. They cover the defects PB-01 to PB-18 of `review/impl_2026-12-23` (PB-09 is checked on the netlist), TEST-022, TEST-033 (test 19) and TEST-034 (test 30). They do not replace the full plan above, and the assertions and coverage below are not implemented.
 
 ### 15.3 Assertions and coverage
 
@@ -986,6 +1001,8 @@ The clock target is 600 MHz; no load or PVT target is supplied. `sdc/m_vlsit_tim
 | Path | Constraint in the template | Reason |
 |---|---|---|
 | `i_capture_ch`, `i_dbg_halt`, reset inputs | False path | Each input ends at a synchronizer |
+| First to second flop of each synchronizer with two separate flops | Maximum delay of half a period of the receiving clock | The first flop needs time to settle (DEC-062) |
+| `PARA_ASYNC=1`, timer reset to `u_tgl_rst_sync` in the APB clock | False path | It ends at a reset synchronizer |
 | `PARA_ASYNC=1`, APB to timer: stream payload and port selection, CSR address, data and strobes, request bits | Maximum delay of one timer clock period; no hold check | The data is stable before the synchronized request is used |
 | `PARA_ASYNC=1`, timer to APB: stream response, CSR read data, acknowledge bits | Maximum delay of one APB clock period; no hold check | The stream response drives PRDATA and PSLVERR directly and is stable before the synchronized acknowledge is used |
 
@@ -1146,8 +1163,9 @@ Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactl
 | REQ-INT-002 | m_vlsit_timer, m_vlsit_csr_timer | TEST-009 | Simulation | CFG-BASE |
 | REQ-INT-003 | m_vlsit_timer | TEST-020, SVA-008 | Directed simulation/assertion | CFG-BASE |
 | REQ-TIME-001, REQ-TIME-002 | Timing-value staging and activation logic | TEST-019, TEST-021 | Sync/async simulation | PARA_COUNTER_WIDTH=32/64 |
-| REQ-RESET-001 | Top-level reset paths | TEST-010 | CDC/RDC and simulation | Both profiles |
+| REQ-RESET-001 | Top-level reset paths, m_vlsit_timer_apb_stream | TEST-010, TEST-033 | CDC/RDC and simulation | Both profiles |
 | REQ-RESET-002 | Timer/channel defaults and output safety | TEST-010 | Reset-value inspection and simulation | Both profiles |
+| REQ-RESET-003 | Top-level reset paths | TEST-034 | Simulation | Both profiles |
 | REQ-SAFE-001 | m_vlsit_timer | TEST-023 | Regression, equivalence | All |
 | REQ-SAFE-002 | u_dcls_core, u_dcls_ctrl | TEST-025 | Fault injection, structural and CDC review | CFG-ASIL-B, CFG-ASIL-D |
 | REQ-SAFE-003 | u_csr_edc | TEST-026 | Fault injection | CFG-ASIL-B, CFG-ASIL-D |
@@ -1226,6 +1244,9 @@ Software writes `0xA55C` to `tmr_err_key`, then writes `tmr_err_inj` with exactl
 | DEC-058 | Implementation | `m_vlsit_timer_timing_stage` has the parameter `PARA_ACTIVE_EN`. The PERIOD stage uses 0, because the counter holds the active PERIOD itself (REC-10). No output changes. | User asked for the change on 2026-12-29 and approved the details on 2026-12-29 |
 | DEC-059 | Implementation | Question: how do the two longest new paths of the ASIL B build become shorter? The code of each queue head word is made first, and the late valid flag selects the finished code; the result is the same bit by bit. The index of an error injection into `cfg_edc` is compared with the stored address of the register that is compared now, not with the output of the selection of 69 registers; the alarm comes in the same clock, and the request ends one clock later. A pipeline stage in front of the read code was not used, because it needs a second wait state. | User asked for the change on 2026-12-29; details approved by the user on 2026-12-29 |
 | DEC-060 | Constraint | Question: how many clocks have the paths from `i_paddr_apb` and `i_psel_apb` to the APB response outputs, which have no flop with `PARA_ASIL_TARGET` 0? Two clocks: APB holds both signals from the SETUP phase, and the manager reads the response in the ACCESS phase. Paths from these ports to flops keep one clock. | User approved 2026-12-29 |
+| DEC-061 | Implementation | Question: how do the stream toggles stay equal when only one side is reset (BUG-002)? The timer reset clears the toggles of both sides, and an APB reset clears only the access state. An APB reset that clears both sides was not used, because it would clear flops asynchronously in the running timer clock domain and could cause a short false request. | User asked for the fix on 2026-12-29 and confirmed this method on 2026-12-30 |
+| DEC-062 | Constraint | The delay between the two flops of a synchronizer is limited to half a period of the receiving clock (BUG-001). The final value follows from the failure rate of the real flops. | User asked for the fix on 2026-12-29 |
+| DEC-063 | Decision | The SoC has no APB access in progress when it asserts a reset, and starts the first access at least 4 APB clock cycles after the release of both resets (BUG-003, BUG-004). The RTL does not change for these two. | User asked for the fix on 2026-12-29 |
 | ASM-APP-001 | Assumption | Section 1.4 uses representative application examples and numeric settings from commercial MCU manuals, plus arithmetic explicitly identified as calculated. These examples explain purpose and benefit only; they are not new workload limits, timing guarantees, or target-product requirements. Timeout examples use three times the cited reference period solely to show how a system may choose a threshold. | Recorded 2026-11-01 |
 | TBD-DMA-1 | Resolved | Each accepted request is one independent burst on a 4-phase level req/ack pair; a valid ack releases/commits exactly the reserved record count; an invalid or spurious ack raises `dperr`, has no pop/commit side effect and holds the group until the CSR clear; the clear drops req, discards endpoint queue/reservation/staging state, waits for FIFO reset-busy completion and loads 0 into the clear bit | DEC-030, DEC-040, REQ-DMA-008 |
 | TBD-DMA-4 | Resolved | Round-robin capture arbitration; capture tag `[2:0]` channel and `[4:3]` edge (`00` rise, `01` fall); compare tag `[2:0]` channel and `[4:3]` target (`00` channel compare/PWM, `01` PERIOD, `10` prescaler, `11` one-pulse width); global channel ID is zero; invalid tags/values do not commit | DMA records |

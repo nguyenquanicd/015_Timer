@@ -1,0 +1,117 @@
+{
+ "date": "2026-12-29",
+ "counts": {
+  "crossings": 17,
+  "pulse": 2,
+  "level": 15,
+  "mechanisms": 4,
+  "violations": 0,
+  "active": 0,
+  "waived": 0,
+  "groups": 2,
+  "domains": 2
+ },
+ "mechanisms": [
+  {
+   "name": "sync_2ff",
+   "figure": "svg/01_2ff_synchroniser.svg",
+   "crossings": [
+    "X-15",
+    "X-16",
+    "X-17"
+   ],
+   "evidence": [
+    "m_vlsit_timer_pin_sync.sv:33",
+    "m_vlsit_timer_pin_sync.sv:46",
+    "m_vlsit_timer_cap_dup.sv:49"
+   ]
+  },
+  {
+   "name": "pulse_toggle",
+   "figure": "svg/02_pulse_toggle.svg",
+   "crossings": [
+    "X-09",
+    "X-10"
+   ],
+   "evidence": [
+    "m_vlsit_timer_apb_stream.sv:137",
+    "m_vlsit_timer_apb_stream.sv:150"
+   ]
+  },
+  {
+   "name": "handshake",
+   "figure": "svg/03_handshake.svg",
+   "crossings": [
+    "X-01",
+    "X-02",
+    "X-03",
+    "X-04"
+   ],
+   "evidence": [
+    "m_vlsit_csr_timer.sv:1426",
+    "m_vlsit_csr_timer.sv:1447",
+    "m_vlsit_csr_timer.sv:1465",
+    "m_vlsit_csr_timer.sv:1483"
+   ]
+  },
+  {
+   "name": "mux_datapath",
+   "figure": "svg/06_mux_datapath.svg",
+   "crossings": [
+    "X-05",
+    "X-06",
+    "X-07",
+    "X-08",
+    "X-11",
+    "X-12",
+    "X-13",
+    "X-14"
+   ],
+   "evidence": [
+    "m_vlsit_csr_timer.sv:1248",
+    "m_vlsit_csr_timer.sv:1256",
+    "m_vlsit_csr_timer.sv:1264",
+    "m_vlsit_csr_timer.sv:3892"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": "F-01",
+   "severity": "Medium",
+   "root_cause": "No limit for the delay between the two synchronizer flops",
+   "evidence": "m_vlsit_timer_apb_stream.sv:115, m_vlsit_timer_pin_sync.sv:33, m_vlsit_timer.sdc:53",
+   "verdict": "fix SDC",
+   "mechanism": "sync_2ff",
+   "risk": "Placement can use up the settling time, and the failure rate of the synchronizers rises without any timing violation.",
+   "owner": "",
+   "invalidation": "",
+   "traced": true,
+   "sdc_command": "set s1 [get_cells -hierarchical -regexp {.*u_dont_touch_dff_0([/.].*)?}]\nset_max_delay [expr {0.5 * $tmr_per}] -from $s1 -to [get_clocks $tmr_clk]\nif {$TIMER_ASYNC} { set_max_delay [expr {0.5 * $APB_PERIOD}] -from $s1 -to [get_clocks CLK_APB] }",
+   "engineer_confirmation": "Fix SDC",
+   "engineer": "Nguyen Quan",
+   "date": "2026-12-29"
+  },
+  {
+   "id": "F-02",
+   "severity": "Low",
+   "root_cause": "APB read data of a stream beat comes from a timer clock flop",
+   "evidence": "m_vlsit_timer_apb_stream.sv:108, m_vlsit_timer.sdc:68",
+   "verdict": "waive",
+   "mechanism": "mux_datapath",
+   "risk": "If the constraint is removed, the APB manager can sample read data that is still changing.",
+   "owner": "Integrator (to be confirmed)",
+   "invalidation": "The waiver ends if the limit in m_vlsit_timer.sdc:68 is removed, or if a manager uses PRDATA without PREADY.",
+   "traced": true,
+   "sdc_command": "",
+   "engineer_confirmation": "Pending",
+   "engineer": "",
+   "date": ""
+  }
+ ],
+ "verdicts": {
+  "fix RTL": 0,
+  "fix SDC": 1,
+  "waive": 1
+ }
+}

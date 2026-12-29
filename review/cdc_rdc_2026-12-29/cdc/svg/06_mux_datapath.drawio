@@ -1,0 +1,37 @@
+<mxfile host="vlsit_drawio_page.py">
+  <diagram name="mux_datapath" id="mux_datapath">
+    <mxGraphModel dx="1400" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="F0__2" value="data bus A" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="F0">
+          <mxGeometry width="240" height="90" as="geometry" x="180" y="180" />
+        </mxCell>
+        <mxCell id="F1__2" value="mux / register B" style="rounded=0;whiteSpace=wrap;html=1;fontSize=18;strokeWidth=2;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="32" vlsit_library_cell="2" vlsit_library_instance="F1">
+          <mxGeometry width="240" height="90" as="geometry" x="630" y="180" />
+        </mxCell>
+        <mxCell id="F2__2" value="CDC mechanism: mux_datapath" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="F2">
+          <mxGeometry width="286" height="28" as="geometry" x="45" y="29" />
+        </mxCell>
+        <mxCell id="F3__2" value="crossings: X-05, X-06, X-07, X-08, X-11, X-12, X-13, X-14" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="F3">
+          <mxGeometry width="586" height="28" as="geometry" x="45" y="62" />
+        </mxCell>
+        <mxCell id="F4__2" value="stable data" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="F4">
+          <mxGeometry width="126" height="28" as="geometry" x="450" y="188" />
+        </mxCell>
+        <mxCell id="F5__2" value="a level bus that is stable before the destination samples it; confirm the stability window" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="F5">
+          <mxGeometry width="916" height="28" as="geometry" x="45" y="428" />
+        </mxCell>
+        <mxCell id="F6__2" value="evidence: m_vlsit_csr_timer.sv:1248, m_vlsit_csr_timer.sv:1256, m_vlsit_csr_timer.sv:1264, m_vlsit_csr_timer.sv:3892" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=18;fontColor=#000000;" vertex="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="0" vlsit_library_cell="2" vlsit_library_instance="F6">
+          <mxGeometry width="1176" height="28" as="geometry" x="45" y="548" />
+        </mxCell>
+        <mxCell id="F7__2" value="" style="endArrow=block;html=1;rounded=0;fontSize=18;strokeWidth=2;endFill=1;fontColor=#000000;strokeColor=#000000;fillColor=#FFFFFF;" edge="1" parent="1" vlsit_library_sha256="15DFB183E267D2A94F8CAB316E01EB3D2E9D2F9C006DC816790A394F4123506C" vlsit_library_entry="1" vlsit_library_cell="2" vlsit_library_instance="F7">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="420" y="225" as="sourcePoint" />
+            <mxPoint x="630" y="225" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -3,11 +3,12 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-26
+ * Date         : 2026-12-29
  * Description  : APB bridge of the capture and compare/update stream ports. It holds the APB
  *                access with wait states until the Timer clock domain finishes the beat. The
  *                synchronizers exist only with PARA_ASYNC 1; the lockstep copy (SM-04) is built
- *                with PARA_ASYNC 0 and has none.
+ *                with PARA_ASYNC 0 and has none. The timer reset clears the toggles of both
+ *                sides, and an APB reset leaves them as they are (DEC-061).
  */
 `timescale 1ns/1ps
 
@@ -96,12 +97,31 @@ module m_vlsit_timer_apb_stream #(
       logic reg_req_toggle_apb;
       logic reg_apb_pending;
       logic w_apb_launch;
+      logic w_apb_idle;
+      // Resets of the APB side of the handshake
+      logic w_rst_n_tgl_apb;
+      logic w_rst_n_pend_apb;
+
+      // The two toggles must stay equal while no access runs. If one side alone went back to 0, the
+      // difference would look like a request or an answer. The timer reset therefore clears the
+      // toggles of both sides. An APB reset clears only the access state, so it changes nothing in
+      // the running timer clock domain.
+      m_vlsit_rst_sync u_tgl_rst_sync (
+        .i_clk_dst   (i_clk_apb),
+        .i_rst_n_src (i_rst_n_timer),
+        .o_rst_n_dst (w_rst_n_tgl_apb)
+      );
+      // Either reset ends the access state
+      assign w_rst_n_pend_apb = i_rst_n_apb & w_rst_n_tgl_apb;
 
       // The request stays asserted until the timer side accepts and acknowledges the payload.
-      assign w_apb_launch        = w_apb_access & ~reg_apb_pending;
+      // A new request waits until the last one is answered. That is always so, except after an APB
+      // reset that cut an access.
+      assign w_apb_idle          = (w_ack_toggle_apb_sync == reg_req_toggle_apb);
+      assign w_apb_launch        = w_apb_access & ~reg_apb_pending & w_apb_idle;
       assign w_timer_req_pending = (w_req_toggle_timer_sync != reg_timer_req_seen);
       assign o_req_timer         = w_timer_req_pending;
-      assign o_pready_apb        = reg_apb_pending & (w_ack_toggle_apb_sync == reg_req_toggle_apb);
+      assign o_pready_apb        = reg_apb_pending & w_apb_idle;
 
       // The timer side holds {data, error} from its acknowledge toggle until the next request, so
       // the response is stable when the synchronized toggle arrives and belongs to the same beat.
@@ -123,20 +143,24 @@ module m_vlsit_timer_apb_stream #(
         .PARA_AFIFO_CELL_TYPE    (32'd1)
       ) u_ack_toggle_sync (
         .i_clk_dst   (i_clk_apb),
-        .i_rst_n_dst (i_rst_n_apb),
+        .i_rst_n_dst (w_rst_n_tgl_apb),
         .i_d         (reg_ack_toggle_timer),
         .o_q         (w_ack_toggle_apb_sync)
       );
 
       // APB launches exactly one stable payload for each stream ACCESS phase.
-      always_ff @(posedge i_clk_apb, negedge i_rst_n_apb) begin : p_ff_apb_stream
-        if (!i_rst_n_apb) begin
+      always_ff @(posedge i_clk_apb, negedge w_rst_n_tgl_apb) begin : p_ff_apb_toggle
+        if (!w_rst_n_tgl_apb)
           reg_req_toggle_apb <= 1'b0;
-          reg_apb_pending    <= 1'b0;
-        end else begin
+        else
           reg_req_toggle_apb <= reg_req_toggle_apb ^ w_apb_launch;
-          reg_apb_pending    <= w_apb_access;
-        end
+      end
+      // Access state: set by the launch, cleared at the end of the access
+      always_ff @(posedge i_clk_apb, negedge w_rst_n_pend_apb) begin : p_ff_apb_pending
+        if (!w_rst_n_pend_apb)
+          reg_apb_pending <= 1'b0;
+        else
+          reg_apb_pending <= w_apb_access & (reg_apb_pending | w_apb_idle);
       end
 
       // The Timer core performs the operation once and returns its response with the toggle.

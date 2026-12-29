@@ -3,10 +3,11 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-24
+ * Date         : 2026-12-29
  * Description  : Top-level directed test of m_vlsit_timer through its ports only. One test runs
  *                per simulation: +TEST=<number>. Tests 1 to 18 match PB-01 to PB-18 of
- *                review/impl_2026-12-23. Tests from 20 cover the added functions and need
+ *                review/impl_2026-12-23. Tests 19 and 30 cover BUG-002 and BUG-004 of
+ *                review/cdc_rdc_2026-12-29. Tests 20 to 29 cover the added functions and need
  *                the define TB_V022. The define TB_SAFE connects the ports of the safety builds;
  *                TB_ASIL selects the build, and every test then uses bus codes and checks that
  *                no alarm is raised. Tests 223 to 232 are TEST-023 to TEST-032. The result line is "RESULT PASS|FAIL|SKIP".
@@ -524,6 +525,64 @@ module tb_timer_top;
     rdc(A_RAW1); chk(rd[0] == 1'b0, "update event after the timer reset");
   endtask
 
+  // One stream read with DMA off: it must give PSLVERR after a real handshake. An answer without
+  // enough wait states was not made for this access.
+  task automatic stream_beat(input string msg);
+    apb(1'b0, A_CAPS, 32'd0);
+    chk(err, {"stream read without PSLVERR ", msg});
+    chk(apb_wait >= 2, $sformatf("stream read answered after %0d wait states %s", apb_wait, msg));
+  endtask
+  // Resets one side only (0 timer, 1 APB) after some stream accesses; the other side keeps running.
+  // A negative delay starts the next access while the timer is still in reset.
+  task automatic one_side_reset(input bit apb_side, input int beats, input int len, input int delay);
+    string msg;
+    msg = $sformatf("(side %0d, %0d accesses before, reset %0d clocks, delay %0d)", apb_side, beats, len, delay);
+    repeat (beats) stream_beat("before the reset");
+    repeat (20) @(posedge clk_apb);
+    @(negedge clk_apb);
+    if (apb_side) rst_n_apb = 1'b0; else rst_n_tmr = 1'b0;
+    fork
+      begin repeat (len) @(negedge clk_apb); rst_n_apb = 1'b1; rst_n_tmr = 1'b1; end
+      if (delay < 0) stream_beat(msg);
+    join
+    if (delay >= 0) begin
+      repeat (delay) @(posedge clk_apb);
+      stream_beat(msg);
+      stream_beat({msg, ", second access"});
+    end
+    repeat (20) @(posedge clk_apb);
+  endtask
+  task automatic t_stream_reset();
+    if (TB_ASYNC == 0) begin skipped = 1'b1; return; end
+    for (int n = 0; n < 4; n++) begin
+      for (int d = -1; d < 10; d++) begin reset_all(); one_side_reset(1'b0, n, 10, d); end
+      for (int d = 3; d < 10; d++)
+        for (int l = 1; l < 11; l += 3) begin reset_all(); one_side_reset(1'b1, n, l, d); end
+    end
+    // DMA traffic after a one-side reset
+    reset_all(); one_side_reset(1'b0, 1, 10, 3);
+    reset_all(); repeat (3) stream_beat("before the reset");
+    @(negedge clk_apb) rst_n_tmr = 1'b0;
+    repeat (10) @(negedge clk_apb); rst_n_tmr = 1'b1;
+    repeat (8) @(posedge clk_apb); tclk(8);
+    t_stream();
+  endtask
+
+  // The first SETUP phase may start four APB clocks after the release of both resets.
+  task automatic t_first_access();
+    for (int m = 0; m < 3; m++)
+      for (int k = 3; k < 8; k++) begin
+        rst_n_apb = 1'b0; rst_n_tmr = 1'b0;
+        #83;
+        @(negedge clk_apb); rst_n_apb = 1'b1; rst_n_tmr = 1'b1;
+        repeat (k) @(posedge clk_apb);
+        if (m == 0)      begin wr(A_PER, 32'h77); rdc(A_PER); chk(rd == 32'h77, "first write lost"); end
+        else if (m == 1) begin rdc(A_PER); chk(rd == 32'd0, "first read wrong"); end
+        else             begin apb(1'b0, A_CAPS, 32'd0); chk(err, "first stream read without PSLVERR"); end
+        tclk(10);
+      end
+  endtask
+
 `ifdef TB_V022
   `include "tb_timer_top_v022.svh"
 `endif
@@ -552,6 +611,8 @@ module tb_timer_top;
       16: t_dperr_once();
       17: t_early_read();
       18: t_one_reset();
+      19: t_stream_reset();
+      30: t_first_access();
       104: t_restart(1'b1);
       106: t_pwm_in(1'b1, 170, 33);
 `ifdef TB_SAFE
@@ -568,7 +629,7 @@ module tb_timer_top;
     $finish;
   end
   initial begin
-    #3_000_000;
+    #6_000_000;
     $display("RESULT FAIL test=%0d time-out", t);
     $finish;
   end
