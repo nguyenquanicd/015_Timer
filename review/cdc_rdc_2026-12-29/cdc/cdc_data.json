@@ -104,9 +104,9 @@
    "invalidation": "The waiver ends if the limit in m_vlsit_timer.sdc:68 is removed, or if a manager uses PRDATA without PREADY.",
    "traced": true,
    "sdc_command": "",
-   "engineer_confirmation": "Pending",
-   "engineer": "",
-   "date": ""
+   "engineer_confirmation": "Waive",
+   "engineer": "Nguyen Quan",
+   "date": "2026-12-30"
   }
  ],
  "verdicts": {

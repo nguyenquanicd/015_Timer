@@ -128,9 +128,9 @@
    "invalidation": "The waiver ends if a record is used without its valid flag.",
    "traced": true,
    "sdc_command": "",
-   "engineer_confirmation": "Pending",
-   "engineer": "",
-   "date": ""
+   "engineer_confirmation": "Waive",
+   "engineer": "Nguyen Quan",
+   "date": "2026-12-30"
   }
  ],
  "verdicts": {

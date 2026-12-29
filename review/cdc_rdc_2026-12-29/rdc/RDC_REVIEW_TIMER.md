@@ -18,7 +18,7 @@
 | Violations | 0 |
 | Groups | 4 |
 | Verdicts | fix RTL 1, fix SDC 0, waive 3, not RDC 0 |
-| Check | `RESULT: PASS (0 error(s), 0 warning(s), 9 section(s), 4 figure(s), 4 group(s), engineer confirmed 3, pending 1)` |
+| Check | `RESULT: PASS (0 error(s), 0 warning(s), 9 section(s), 4 figure(s), 4 group(s), engineer confirmed 4, pending 0)` |
 | Gate | `RESULT: PASS, 4 finding(s)` |
 
 **Method.** The crossings come from a flattened netlist (Yosys, before logic optimization), in which every flop keeps its register name. A script finds the clock and the reset of each flop and traces its data and enable inputs back to flops and ports. The scripts of the review skill were run first, but they do not follow a signal through module ports and found 1 crossing only, so their result is not used. Builds: `PARA_ASYNC` 1 with a 32-bit and a 64-bit counter, and `PARA_ASYNC` 0 with `PARA_ASIL_TARGET` 0, 1 and 2; 4 capture inputs and 4 outputs. The 32-bit and 64-bit two-clock builds have the same crossing registers; the 64-bit build only has more destination registers. The reset cases were then simulated with Icarus Verilog, with the random delay models of the synchronizers switched on.
@@ -117,7 +117,7 @@ No RDC tool report was available, so there are no tool violations to list.
 | G-01 | Medium | A reset of one side only leaves the stream handshake out of step | m_vlsit_timer_apb_stream.sv:102, m_vlsit_timer_apb_stream.sv:104, m_vlsit_timer_apb_stream.sv:134, m_vlsit_timer_apb_stream.sv:145 | fix RTL | Fix RTL | Nguyen Quan | 2026-12-29 | BUG-002: see `bug_report/vlsit_timer_rdc_review.md` |
 | G-02 | Low | The reset rule does not name register accesses | m_vlsit_csr_timer.sv:1246, m_vlsit_csr_timer.sv:1558 | waive | Waive | Nguyen Quan | 2026-12-29 | BUG-003: see `bug_report/vlsit_timer_rdc_review.md` |
 | G-03 | Medium | An APB access that starts before the internal reset release never ends | m_vlsit_timer_clk_rst.sv:48, m_vlsit_csr_timer.sv:1244 | waive | Waive | Nguyen Quan | 2026-12-29 | BUG-004: see `bug_report/vlsit_timer_rdc_review.md` |
-| G-04 | Low | The record memories have no reset | m_vlsit_timer_rec_mem.sv:106, m_vlsit_timer_ctrl.sv:289 | waive | Pending |  |  |  |
+| G-04 | Low | The record memories have no reset | m_vlsit_timer_rec_mem.sv:106, m_vlsit_timer_ctrl.sv:289 | waive | Waive | Nguyen Quan | 2026-12-30 | Waived: the logic reads an entry only after it was written, so the unknown value after power-up is not used. Risk: an unknown value reaches the output if a read comes before the write. Reopen if the FIFO control or the memory changes. |
 
 ### 7.1 `G-01` A reset of one side only leaves the stream handshake out of step
 
