@@ -64,3 +64,6 @@ tmp/
 !*.wlf
 !*.vpd
 !*.ghw
+
+# Licensed reference conversions are local only.
+/research/reference/md_doc/
