@@ -10,7 +10,12 @@
  *                review/cdc_rdc_2026-12-29. Tests 20 to 29 cover the added functions and need
  *                the define TB_V022. The define TB_SAFE connects the ports of the safety builds;
  *                TB_ASIL selects the build, and every test then uses bus codes and checks that
- *                no alarm is raised. Tests 223 to 232 are TEST-023 to TEST-032. The result line is "RESULT PASS|FAIL|SKIP".
+ *                no alarm is raised. Tests 223 to 232 are TEST-023 to TEST-032.
+ *                Tests 40 to 51 (tb_timer_top_cov.svh) and 332 (tb_timer_top_safe.svh) cover
+ *                corner cases; the reference model tb_timer_model.sv compares the core in every
+ *                clock. Test 50 covers BUG-005.
+ *                +SEQ=<n>,<n> runs several tests in one simulation. The result line is
+ *                "RESULT PASS|FAIL|SKIP".
  */
 `timescale 1ns/1ps
 
@@ -55,7 +60,8 @@ module tb_timer_top;
   int   rcode_bad = 0;
   int   apb_wait = 0;                      // wait states of the last transfer
 
-  always #5 clk_apb = ~clk_apb;
+  real  h_apb = 5.0;                       // half of the APB clock period in ns
+  always #(h_apb) clk_apb = ~clk_apb;
   always #3.7 clk_free = ~clk_free;
   generate
     if (TB_ASYNC == 0) assign clk_tmr = clk_apb;
@@ -89,6 +95,9 @@ module tb_timer_top;
   int  errors = 0;
   int  checks = 0;
   bit  skipped = 1'b0;
+  // Number of the test that a process shall run, 0 when it is done. Verilator puts all tasks of a
+  // process in one function; with one process for each test the compile time stays short.
+  int  job = 0;
   logic [31:0] rd;
   bit   err;
 
@@ -101,7 +110,7 @@ module tb_timer_top;
   endtask
 
   // Bus code of spec section 6.5: CRC-8, polynomial 0x07, start 0, first bit first, inverted.
-  function automatic logic [7:0] crc8(input logic [63:0] d, input int n);
+  function automatic logic [7:0] crc8(input logic [63:0] d, input int n); /*verilator no_inline_task*/
     logic [7:0] c;
     c = 8'h00;
     for (int i = n - 1; i >= 0; i--) c = {c[6:0], 1'b0} ^ ((c[7] ^ d[i]) ? 8'h07 : 8'h00);
@@ -121,14 +130,21 @@ module tb_timer_top;
   end
 `endif
 
-  // APB transfer; a missing PREADY is reported instead of blocking the run.
+  // APB transfer; a missing PREADY is reported instead of blocking the run. One process drives the
+  // bus for all callers, which keeps a compiled model small.
+  logic q_wr; logic [15:0] q_a; logic [31:0] q_d; logic [3:0] q_s;
+  int   q_req = 0, q_ack = 0, guard = 0;
   task automatic apb(input bit wr, input logic [15:0] a, input logic [31:0] d, input logic [3:0] s = 4'hf);
-    int guard;
+    q_wr = wr; q_a = a; q_d = d; q_s = s; q_req++;
+    wait (q_ack == q_req);
+  endtask
+  always begin
+    wait (q_req != q_ack);
     guard = 0;
     @(posedge clk_apb);
-    psel <= 1'b1; penable <= 1'b0; pwrite <= wr; paddr <= a; pwdata <= d; pstrb <= wr ? s : 4'h0;
-    a_code <= crc8({44'd0, pprot, wr, a}, 20) ^ a_flip;
-    w_code <= (wr ? crc8({28'd0, s, d}, 36) : 8'($urandom)) ^ w_flip;
+    psel <= 1'b1; penable <= 1'b0; pwrite <= q_wr; paddr <= q_a; pwdata <= q_d; pstrb <= q_wr ? q_s : 4'h0;
+    a_code <= crc8({44'd0, pprot, q_wr, q_a}, 20) ^ a_flip;
+    w_code <= (q_wr ? crc8({28'd0, q_s, q_d}, 36) : 8'($urandom)) ^ w_flip;
     @(posedge clk_apb);
     penable <= 1'b1;
     @(posedge clk_apb);
@@ -141,11 +157,12 @@ module tb_timer_top;
 `ifdef TB_SAFE
     if (TB_ASIL != 0 && r_code !== crc8({31'd0, pslverr, prdata}, 33)) begin
       rcode_bad++;
-      if (!rcode_ok) chk(1'b0, $sformatf("read code %h for address %h data %h", r_code, a, prdata));
+      if (!rcode_ok) chk(1'b0, $sformatf("read code %h for address %h data %h", r_code, q_a, prdata));
     end
 `endif
     psel <= 1'b0; penable <= 1'b0;
-  endtask
+    q_ack = q_req;
+  end
   task automatic wr(input logic [15:0] a, input logic [31:0] d);
     apb(1'b1, a, d);
     chk(!err, $sformatf("PSLVERR on write 0x%04h", a));
@@ -308,6 +325,7 @@ module tb_timer_top;
 
   task automatic t_pwm_in(input bit down, input int per, input int wid);
     logic [31:0] p, w; int got;
+    if (TB_CAP < 2 && TB_OUT < 2) begin skipped = 1'b1; return; end     // PWM input needs a pair of channels
     got = 0;
     wrt(A_PER, 64'd999);
     wr(A_PICFG, 32'h0000_0010);           // pair 0, input 0, active high
@@ -396,6 +414,7 @@ module tb_timer_top;
   endtask
 
   task automatic t_pwm_in_start();
+    if (TB_CAP < 2 && TB_OUT < 2) begin skipped = 1'b1; return; end     // PWM input needs a pair of channels
     pin(0, 1'b1);
     tclk(20);
     wrt(A_PER, 64'h0000_0000_ffff_ffff);
@@ -588,11 +607,40 @@ module tb_timer_top;
 `endif
 `ifdef TB_SAFE
   `include "tb_timer_top_safe.svh"
+
+  // Reference model next to the design in every test. The tests that place faults switch it off.
+  tb_timer_model #(.W (TB_W), .CAP (TB_CAP), .OUT (TB_OUT)) u_model (
+    .clk (clk_tmr), .rst_n (dut.w_rst_n_timer), .clk_apb (clk_apb), .rst_n_apb (dut.w_rst_n_apb),
+    .wr_en (dut.w_reg_wr_en), .wr_addr (dut.w_reg_wr_addr), .rd_en (dut.w_reg_rd_en), .rd_addr (dut.w_reg_rd_addr),
+    .ctrl (dut.w_ctrl), .ch_cfg (dut.w_ch_cfg), .pi_cfg (dut.w_pi_cfg), .dma_cfg (dut.w_dma_cfg),
+    .period (dut.w_period), .psc (dut.w_prescale), .cmp (dut.w_compare), .tout (dut.w_timeout), .ow (dut.w_opm_width),
+    .raw (dut.w_raw), .irq_en (dut.w_irq_en), .irq_inj (dut.w_irq_inj), .pi_sts (dut.w_pi_sts),
+    .cap_pin (8'(cap)), .halt_pin (dbg_halt), .cap_sync (dut.w_capture_sync), .halt_sync (dut.w_dbg_halt_sync), .tch (tch), .irq (irq), .pins_safe (alarm_p === 1'b1),
+    .psel (psel), .penable (penable), .pwrite (pwrite), .pready (pready), .pslverr (pslverr),
+    .paddr (paddr), .pwdata (pwdata), .prdata (prdata), .pstrb (pstrb),
+    .cap_req (cap_req), .cap_ack (cap_ack), .cmp_req (cmp_req), .cmp_ack (cmp_ack),
+    .d_count (dut.w_count), .d_commit (dut.w_commit_event), .d_cap_event (dut.w_cap_event), .d_cap_rising (dut.w_cap_rising),
+    .d_raw_set (dut.w_raw_set), .d_pi_set (dut.w_pi_sts_set), .d_irq_sts (dut.w_irq_sts), .d_nxt (dut.w_timer_nxt),
+    .d_busy (dut.w_opm_busy), .d_armed (dut.w_opm_armed), .d_cnt_read (dut.w_cnt_read),
+    .d_pper (dut.w_pwm_period), .d_pwid (dut.w_pwm_width),
+    .d_qwr (dut.w_queue_wr_en), .d_qsel (dut.w_ch_sel), .d_qdata (dut.w_queue_data),
+    .d_flush (dut.w_cap_flush), .d_fbusy (dut.u_ctrl.w_flush_busy), .d_lvl (dut.w_cap_lvl), .d_dlvl (dut.w_dma_lvl),
+    .d_uvalid (dut.w_upd_valid), .d_ucount (dut.w_upd_count), .d_utag (dut.w_batch_tag), .d_uval (dut.w_batch_value),
+    .cpu_pop (dut.w_cpu_pop), .d_bcopy (dut.w_burst_wr_en)
+  );
+  `include "tb_timer_top_cov.svh"
 `endif
 
   int t;
-  initial begin
-    if (!$value$plusargs("TEST=%d", t)) t = 0;
+  time deadline = 6_000_000;
+  // One test from reset. The state that a test can leave behind is cleared first.
+  task automatic one_test();
+    errors = 0; checks = 0; skipped = 1'b0; alarm_ok = 1'b0; rcode_ok = 1'b0; rcode_bad = 0;
+    a_flip = '0; w_flip = '0; cap = '0; dbg_halt = 1'b0; cap_ack = 1'b0; cmp_ack = 1'b0; pprot = 3'b000;
+    deadline = $time + (((t >= 40 && t <= 51) || t == 332) ? 100_000_000 : 6_000_000);
+`ifdef TB_SAFE
+    u_model.on = !((t >= 225 && t <= 232) || t == 332); u_model.on_r = u_model.on; u_model.bad = 0;
+`endif
     reset_all();
     case (t)
       1, 2: t_stream();
@@ -616,7 +664,8 @@ module tb_timer_top;
       104: t_restart(1'b1);
       106: t_pwm_in(1'b1, 170, 33);
 `ifdef TB_SAFE
-      223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 330, 331: t_safe(t);
+      223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 330, 331, 332: t_safe(t);
+      40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51: t_cov(t);
 `endif
 `ifdef TB_V022
       default: t_v022(t);
@@ -624,13 +673,30 @@ module tb_timer_top;
       default: skipped = 1'b1;
 `endif
     endcase
+`ifdef TB_SAFE
+    if (u_model.on && !skipped) chk(u_model.bad == 0, $sformatf("%0d differences from the reference model", u_model.bad));
+`endif
     $display("RESULT %s test=%0d W=%0d ASYNC=%0d CAP=%0d OUT=%0d ASIL=%0d checks=%0d errors=%0d",
              (errors != 0) ? "FAIL" : skipped ? "SKIP" : "PASS", t, TB_W, TB_ASYNC, TB_CAP, TB_OUT, TB_ASIL, checks, errors);
+  endtask
+
+  // +TEST=<n> runs one test, +SEQ=<n>,<n>,... runs several tests in one simulation.
+  string seq;
+  initial begin
+    if ($value$plusargs("SEQ=%s", seq)) begin
+      t = 0;
+      for (int i = 0; i <= seq.len(); i++) begin
+        if (i == seq.len() || seq[i] == 8'h2c) begin one_test(); t = 0; end
+        else t = 10 * t + int'(seq[i]) - 48;
+      end
+    end else begin
+      if (!$value$plusargs("TEST=%d", t)) t = 0;
+      one_test();
+    end
     $finish;
   end
-  initial begin
-    #6_000_000;
-    $display("RESULT FAIL test=%0d time-out", t);
-    $finish;
+  always begin
+    #1000;
+    if ($time > deadline) begin $display("RESULT FAIL test=%0d time-out", t); $finish; end
   end
 endmodule

@@ -26,10 +26,14 @@ IP = HERE.parents[1]
 ROOT = IP.parent
 # counter width, asynchronous clocks, capture inputs, outputs, PARA_ASIL_TARGET
 CONFIGS = [(32, 0, 4, 4, 0), (64, 0, 4, 4, 0), (32, 1, 4, 4, 0), (64, 1, 4, 4, 0), (32, 0, 3, 2, 0), (32, 0, 8, 8, 0),
-           (32, 0, 4, 4, 1), (32, 0, 4, 4, 2), (64, 0, 4, 4, 2), (32, 0, 3, 2, 2), (32, 0, 8, 8, 2)]
+           (32, 0, 4, 4, 1), (32, 0, 4, 4, 2), (64, 0, 4, 4, 2), (32, 0, 3, 2, 2), (32, 0, 8, 8, 2),
+           # smallest and largest builds, unequal channel counts, and each channel count once
+           (32, 0, 1, 1, 0), (32, 1, 1, 8, 0), (64, 1, 8, 1, 0), (64, 0, 1, 1, 1), (64, 0, 8, 8, 1), (32, 0, 8, 1, 2),
+           (32, 0, 1, 8, 1), (64, 0, 2, 5, 0), (32, 0, 5, 3, 0), (32, 1, 6, 7, 0), (64, 0, 7, 6, 2)]
 TESTS = [1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 30, 104, 106]
 NEW = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 121, 129]
-SAFE = [223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 330, 331]
+COV = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]
+SAFE = [223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 330, 331, 332]
 
 
 def main():
@@ -38,7 +42,7 @@ def main():
     ap.add_argument("--rtl", default=str(IP / "rtl"))
     ap.add_argument("--old", action="store_true")
     ap.add_argument("--tests")
-    ap.add_argument("--configs", help="comma-separated configuration numbers, 0 to 10; 6 to 10 are safety builds")
+    ap.add_argument("--configs", help="comma-separated configuration numbers, 0 to 21")
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
     osscad = os.environ.get("OSSCAD")
@@ -58,7 +62,7 @@ def main():
             files.append(ROOT / line[6:] if line.startswith("../../") else rtl / line)
     have = {f.name for f in files}
     files += [f for d in ("rtl_lib", "rtl_cells") for f in sorted((ROOT / "000_Common" / d).glob("*.sv")) if f.name not in have]
-    tests = [int(x) for x in a.tests.split(",")] if a.tests else TESTS + ([] if a.old else NEW + SAFE)
+    tests = [int(x) for x in a.tests.split(",")] if a.tests else TESTS + ([] if a.old else NEW + COV + SAFE)
 
     def nets(f):
         if f.name not in NETS:
@@ -80,7 +84,7 @@ def main():
         cmd = [iverilog, "-g2012", "-s", "tb_timer_top", "-o", str(out), "-I", str(HERE)]
         cmd += ["-Ptb_timer_top.%s=%d" % kv for kv in zip(("TB_W", "TB_ASYNC", "TB_CAP", "TB_OUT", "TB_ASIL"), c)]
         cmd += [] if a.old else ["-DTB_V022", "-DTB_SAFE"] + ["-DTB_ASIL_B"] * (c[4] >= 1) + ["-DTB_ASIL_D"] * (c[4] == 2)
-        r = subprocess.run(cmd + [str(f) for f in (safe_files if c[4] else files)] + [str(HERE / "tb_timer_top.sv")], capture_output=True, text=True, env=env)
+        r = subprocess.run(cmd + [str(f) for f in (safe_files if c[4] else files)] + ([] if a.old else [str(HERE / "tb_timer_model.sv")]) + [str(HERE / "tb_timer_top.sv")], capture_output=True, text=True, env=env)
         (work / (out.stem + "_build.log")).write_text(r.stdout + r.stderr, encoding="utf-8")
         return r.returncode, out
 

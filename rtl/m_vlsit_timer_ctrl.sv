@@ -192,10 +192,13 @@ module m_vlsit_timer_ctrl #(
   assign o_pslverr    = w_resp_stream ? w_stream_pslverr : i_csr_pslverr;
   assign o_prdata     = w_resp_stream ? w_stream_prdata : i_csr_prdata;
 
-  // One FIFO control for each channel keeps the four oldest timestamps.
+  // One FIFO control for each channel keeps the four oldest timestamps. A new edge can come in the
+  // clock after a read, so these FIFOs need the exact full flag.
   generate
     for (genvar gen_ch = 0; gen_ch < 8; gen_ch++) begin : gen_ch_fifo
-      m_vlsit_timer_fifo_ctrl u_ch_fifo_ctrl (
+      m_vlsit_timer_fifo_ctrl #(
+        .PARA_FULL_EXACT (32'd1)
+      ) u_ch_fifo_ctrl (
         .i_clk_timer      (i_clk_timer),
         .i_rst_n_timer    (i_rst_n_timer),
         .i_push           (i_cap_event[gen_ch]),
@@ -268,8 +271,10 @@ module m_vlsit_timer_ctrl #(
     end
   end
 
-  // Shared capture queue
-  m_vlsit_timer_fifo_ctrl u_queue_ctrl (
+  // Shared capture queue. A record that waits for room is not lost, so the later flag is enough.
+  m_vlsit_timer_fifo_ctrl #(
+    .PARA_FULL_EXACT (32'd0)
+  ) u_queue_ctrl (
     .i_clk_timer      (i_clk_timer),
     .i_rst_n_timer    (i_rst_n_timer),
     .i_push           (w_arb_move),

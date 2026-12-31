@@ -66,7 +66,7 @@
     logic [31:0] a;
     wrt(A_PER, 64'h0000_0000_ffff_ffff);
     wr(A_CTRL, 32'd1);
-    dbg_halt = 1'b1;
+    @(negedge clk_tmr) dbg_halt = 1'b1;
     tclk(20);
     rdc(A_CNT); a = rd; if (TB_W == 64) rdc(A_CNTH);
     tclk(50);
@@ -76,7 +76,7 @@
     rdc(A_CNT); a = rd; if (TB_W == 64) rdc(A_CNTH);
     tclk(100);
     rdc(A_CNT); chk(rd == a, "count changes during the halt"); if (TB_W == 64) rdc(A_CNTH);
-    dbg_halt = 1'b0;
+    @(negedge clk_tmr) dbg_halt = 1'b0;
     tclk(50);
     rdc(A_CNT); chk(rd > a && rd - a < 100, $sformatf("count moved %0d after the halt", rd - a));
   endtask
@@ -190,18 +190,20 @@
 
   task automatic t_v022(input int n);
     case (n)
-      20: t_cpu_capture();
-      21: begin t_load(1'b0); end
-      22: t_hold();
-      23: t_debug();
-      24: t_ident();
-      25: t_armed();
-      26: t_dma_off();
-      27: t_dma_stop();
-      28: t_dma_hold();
-      29: t_write_at_update(1'b0);
-      121: t_load(1'b1);
-      129: t_write_at_update(1'b1);
+      20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 121, 129: begin job = n; wait (job == 0); end
       default: skipped = 1'b1;
     endcase
   endtask
+  // One process for each test, see job in tb_timer_top.sv
+  initial forever begin wait (job == 20); t_cpu_capture(); job = 0; end
+  initial forever begin wait (job == 21); t_load(1'b0); job = 0; end
+  initial forever begin wait (job == 22); t_hold(); job = 0; end
+  initial forever begin wait (job == 23); t_debug(); job = 0; end
+  initial forever begin wait (job == 24); t_ident(); job = 0; end
+  initial forever begin wait (job == 25); t_armed(); job = 0; end
+  initial forever begin wait (job == 26); t_dma_off(); job = 0; end
+  initial forever begin wait (job == 27); t_dma_stop(); job = 0; end
+  initial forever begin wait (job == 28); t_dma_hold(); job = 0; end
+  initial forever begin wait (job == 29); t_write_at_update(1'b0); job = 0; end
+  initial forever begin wait (job == 121); t_load(1'b1); job = 0; end
+  initial forever begin wait (job == 129); t_write_at_update(1'b1); job = 0; end

@@ -1,4 +1,4 @@
-  // Tests of the safety mechanisms, TEST-023 to TEST-032 (included by tb_timer_top.sv).
+  // Tests of the safety mechanisms, TEST-023 to TEST-032 and TEST-043 (included by tb_timer_top.sv).
   // Faults are placed in the RTL with force and release. A released flop keeps the wrong value
   // until its next load, as after an upset.
   localparam logic [15:0] A_SCAP = 16'h0190, A_ALM = 16'h0194, A_SLVL = 16'h0198, A_WAPB = 16'h019c;
@@ -160,7 +160,9 @@
     run_setup(); `FLIP(`SAFE_TOP.u_dcls_core.u_core_copy.u_timer_counter.reg_count, 4)   want_alarm(9'h001, 60, "copy count", 0);
     run_setup(); `FLIP(dut.u_core.u_timer_counter.reg_period_active, 8)                  want_alarm(9'h001, 120, "active period", 0);
     run_setup(); `FLIP(dut.u_core.u_timer_counter.reg_prescale_active, 1)                want_alarm(9'h001, 120, "active prescaler", 0);
-    run_setup(); `FLIP(dut.u_core.gen_channel[1].u_channel.reg_compare_state, 1)         want_alarm(9'h001, 120, "compare state", 0);
+    // Channel 1 has no output in a build with one output; there channel 0 toggles.
+    run_setup(); if (TB_OUT == 1) begin wr(A_CFG0, 32'h2002); tclk(60); end
+    `FLIP(dut.u_core.gen_channel[(TB_OUT > 1) ? 1 : 0].u_channel.reg_compare_state, 1)   want_alarm(9'h001, 120, "compare state", 0);
     run_setup(); wrt(A_PER, 64'd999); tclk(60); wr(A_PSC, 32'd2); `FLIP(dut.u_core.reg_psc_pending_value, 1)          want_alarm(9'h001, 1200, "pending prescaler", 0);
     run_setup(); `FLIP(`SAFE_TOP.u_dcls_core.reg_raw_copy, 40'h1_0000_0000)              want_alarm(9'h001, 120, "copy of a raw flag", 0);
     run_setup(); `FLIP(`CTRL_CSR.reg_tmr_irq_raw1_mqovf, 1)                              want_alarm(9'h001, 120, "raw flag", 0);
@@ -541,26 +543,171 @@
     rdc(A_ISTS); chk(rd == 32'd0, $sformatf("status %h at the end", rd));
     rdc(A_PER); chk(rd == 32'd99, "an injection changed a register");
   endtask
+
+  // Every bit of every comparator. Hypotheses: a bit of a compared group is not connected, a result
+  // of eight bits is lost on the way to the alarm, a pin or a record has no check of its own.
+  // Inverts one bit of the copy side for one clock; the result must be high in exactly one clock.
+  `define WALK(C, MSG) \
+    for (int b = 0; b < $bits(C.i_copy); b++) begin \
+      @(negedge clk_tmr); fi_v = '0; fi_v = C.i_copy; fi_v[b] = ~fi_v[b]; force C.i_copy = fi_v; \
+      @(negedge clk_tmr); release C.i_copy; fi_placed++; \
+      chk(C.o_mismatch === 1'b0, $sformatf("%s: early result for bit %0d", MSG, b)); \
+      @(negedge clk_tmr); chk(C.o_mismatch === 1'b1, $sformatf("%s: bit %0d is not compared", MSG, b)); \
+      if (C.o_mismatch === 1'b1) fi_detected++; \
+      @(negedge clk_tmr); chk(C.o_mismatch === 1'b0, $sformatf("%s: result stays after bit %0d", MSG, b)); \
+    end
+`ifdef TB_ASIL_D
+  // Stuck level at the second synchronizer of pin fi_pin
+  int fi_pin = 0; logic fi_lvl = 1'b0; event fi_pin_go, fi_pin_end;
+  for (genvar g = 0; g < TB_CAP; g++) begin : gen_fi_pin
+    always @(fi_pin_go)  if (fi_pin == g) force `SAFE_TOP.gen_asil_d.u_capture_sync_dup.gen_pin_check[g].w_dup_sync = fi_lvl;
+    always @(fi_pin_end) if (fi_pin == g) release `SAFE_TOP.gen_asil_d.u_capture_sync_dup.gen_pin_check[g].w_dup_sync;
+  end
+`endif
+  logic [2207:0] fi_w;
+  wire [3:0][7:0] v_stage_chk = {`SAFE_TOP.u_rec_crc_chk.gen_cmp_chk[3].w_stage_chk, `SAFE_TOP.u_rec_crc_chk.gen_cmp_chk[2].w_stage_chk,
+                                 `SAFE_TOP.u_rec_crc_chk.gen_cmp_chk[1].w_stage_chk, `SAFE_TOP.u_rec_crc_chk.gen_cmp_chk[0].w_stage_chk};
+  task automatic t_every_bit();
+    bit e, ok; logic [63:0] v;
+    alarm_ok = 1'b1; reset_all(); wr(A_SLVL, {24'd0, LP_SAFE}); tclk(6);
+    // The pins are compared only while they follow the timer, so the alarm is cleared for each bit.
+    for (int b = 0; b < TB_OUT; b++) begin
+      @(negedge clk_tmr); fi_v = '0; fi_v = `SAFE_TOP.u_dcls_core.u_cmp_pin.i_copy; fi_v[b] = ~fi_v[b];
+      force `SAFE_TOP.u_dcls_core.u_cmp_pin.i_copy = fi_v; @(negedge clk_tmr); release `SAFE_TOP.u_dcls_core.u_cmp_pin.i_copy; fi_placed++;
+      want_alarm(9'h001, 8, $sformatf("pin %0d", b)); clear_alarm($sformatf("pin %0d", b));
+    end
+    `WALK(`SAFE_TOP.u_dcls_core.u_cmp_cap, "count and capture events")
+    `WALK(`SAFE_TOP.u_dcls_core.u_cmp_pwm, "PWM-input results")
+    `WALK(`SAFE_TOP.u_dcls_core.u_cmp_sts, "status words")
+    `WALK(`SAFE_TOP.u_dcls_core.u_cmp_irq, "interrupt flags")
+    want_alarm(9'h001, 4, "timing core"); clear_alarm("timing core");
+  `ifdef TB_ASIL_D
+    `WALK(`SAFE_TOP.gen_asil_d.u_dcls_ctrl.u_cmp_apb, "APB control")
+    `WALK(`SAFE_TOP.gen_asil_d.u_dcls_ctrl.u_cmp_fifo, "FIFO control")
+    `WALK(`SAFE_TOP.gen_asil_d.u_dcls_ctrl.u_cmp_dma, "DMA control")
+    `WALK(`SAFE_TOP.gen_asil_d.u_dcls_ctrl.u_cmp_strm, "stream beat")
+    want_alarm(9'h010, 4, "control logic"); clear_alarm("control logic");
+    // Each capture pin: a stuck level at both input levels, and the injection at both input levels
+    for (int p = 0; p < TB_CAP; p++) for (int l = 0; l < 2; l++) begin
+      pin(p, l[0]); tclk(8);
+      inject(8, p, 1, ""); want_alarm(9'h100, 12, $sformatf("injection at pin %0d, level %0d", p, l)); clear_alarm("injection at a pin");
+      @(negedge clk_tmr); fi_pin = p; fi_lvl = ~l[0]; ->fi_pin_go; fi_placed++;
+      want_alarm(9'h100, 12, $sformatf("stuck pin %0d, level %0d", p, l));
+      // An injection at a pin that is really wrong does not hide the error.
+      inject(8, p, 1, ""); tclk(12); rdc(A_ALM); chk(rd == 32'h100, $sformatf("stuck pin %0d hidden by the injection", p));
+      inject(8, (p + 1) % 8, 1, ""); tclk(12); rdc(A_ALM); chk(rd == 32'h100, $sformatf("stuck pin %0d hidden by another injection", p));
+      ->fi_pin_end; tclk(8); wr(A_ALM, 32'h1ff); tclk(8); rdc(A_ALM); chk(rd == 32'd0, "alarm of a pin that is good again");
+    end
+    cap = '0; tclk(8);
+  `endif
+    // Each record of a full batch, in the staging area and while it waits for the update
+    for (int k = 0; k < 8; k++) begin
+      reset_all(); wr(A_SLVL, {24'd0, LP_SAFE});
+      wrt(A_PER, 64'd999); wrt(A_CMP0, 64'd100); wr(A_CFG0, 32'h3); wr(A_DMA, dma_cfg(1, 4) & 32'hbf); wr(A_CTRL, 32'd1);
+      wait_sig(1, 1'b1, 50, ok); chk(ok, "no compare request");
+      for (int i = 0; i < 4; i++) begin rec((i == 0) ? 32'h08 : 32'h00, 64'd300 + i, e); chk(!e, "record of a full batch"); end
+      if (k < 4) `FLIP(dut.u_rec_mem.reg_stage, 2208'd1 << ((k % 4) * (32 + TB_W) + 5 * k + 2))
+      ack_cmp();
+      if (k >= 4) `FLIP(dut.u_rec_mem.reg_batch, 2208'd1 << ((k % 4) * (32 + TB_W) + 3 * k))
+      want_alarm(9'h008, 12, $sformatf("record %0d of a full batch, waiting %0d", k % 4, k / 4)); tclk(1100);
+      chk(dut.u_core.u_timer_counter.reg_period_active[31:0] == 32'd999 && dut.u_core.w_compare_active[0][31:0] == 32'd100, "a refused batch changed a value");
+    end
+    // Every bit of every record of a full batch, also the reserved tag bits, which are 0 without a fault.
+    // Hypothesis: a stored bit takes no part in the code. The bits are flipped and restored between two
+    // clock edges, and the result of the check of that record is read.
+    reset_all(); wr(A_SLVL, {24'd0, LP_SAFE});
+    wrt(A_PER, 64'd999); wr(A_CFG0, 32'h3); wr(A_DMA, dma_cfg(1, 4) & 32'hbf); wr(A_CTRL, 32'd1);
+    wait_sig(1, 1'b1, 50, ok); chk(ok, "no compare request");
+    for (int i = 0; i < 4; i++) begin rec(32'h00, 64'haaaa_5555_1234_8000 ^ {4{16'(i)}}, e); chk(!e, "record of a full batch"); end
+    tclk(4); @(negedge clk_tmr); fi_w = '0; fi_w = dut.u_rec_mem.reg_stage;
+    for (int b = 0; b < 4 * (32 + TB_W); b++) begin
+      fi_v = fi_w ^ (2208'd1 << b); force dut.u_rec_mem.reg_stage = fi_v; #0.004;
+      for (int r = 0; r < 4; r++)
+        chk((v_stage_chk[r] !== `SAFE_TOP.u_rec_crc_chk.i_stage_code[r]) === (r == b / (32 + TB_W)), $sformatf("check of staged record %0d, wrong bit %0d", r, b));
+      fi_placed++; fi_detected++;
+    end
+    fi_v = fi_w; force dut.u_rec_mem.reg_stage = fi_v; #0.004; release dut.u_rec_mem.reg_stage;
+    ack_cmp(); tclk(4); chk(dut.w_upd_valid === 1'b1, "the batch does not wait"); @(negedge clk_tmr); fi_w = '0; fi_w = dut.u_rec_mem.reg_batch;
+    for (int b = 0; b < 4 * (32 + TB_W); b++) begin
+      fi_v = fi_w ^ (2208'd1 << b); force dut.u_rec_mem.reg_batch = fi_v; #0.004;
+      chk(`SAFE_TOP.u_rec_crc_chk.w_batch_bad === 4'(1 << (b / (32 + TB_W))), $sformatf("check of the waiting batch %b, wrong bit %0d", `SAFE_TOP.u_rec_crc_chk.w_batch_bad, b));
+      fi_placed++; fi_detected++;
+    end
+    fi_v = fi_w; force dut.u_rec_mem.reg_batch = fi_v; #0.004; release dut.u_rec_mem.reg_batch;
+    tclk(4); chk(alarm_p === 1'b0, "alarm although each bit was restored");
+    // Watchdogs with long limits; the counters are placed close to the limit. Hypothesis: the upper
+    // counter or limit bits do not count, so a long limit acts early or never.
+    for (int k = 0; k < 5; k++) begin
+      reset_all(); wr(A_SLVL, {24'd0, LP_SAFE});
+      v = (k == 0) ? 64'h55_5555 : (k == 1) ? 64'haa_aaaa : (k == 2) ? 64'hff_fff0 : (k == 3) ? 64'h80_0000 : 64'h7f_ffff;
+      wr(A_WAPB, v[31:0]); wr(A_WDMA, v[31:0]); wrt(A_PER, 64'd999);
+      force dut.w_csr_pready = 1'b0;
+      fork
+        apb(1'b0, A_VER, 32'd0);
+        begin
+          tclk(20); @(negedge clk_tmr); fi_v = '0; fi_v[23:0] = v[23:0] - 24'd40; force `SAFE_TOP.u_wdt.reg_apb_cnt = fi_v[23:0]; #0.5; release `SAFE_TOP.u_wdt.reg_apb_cnt;
+          tclk(36); chk(alarm_p === 1'b0 && pready === 1'b0, $sformatf("access ended before the limit %h", v[23:0]));
+          want_alarm_only(16, $sformatf("APB limit %h", v[23:0]));
+        end
+      join
+      release dut.w_csr_pready; chk(err, "no PSLVERR at a long limit"); reset_all();
+      wr(A_SLVL, {24'd0, LP_SAFE}); wr(A_WDMA, v[31:0]); wrt(A_PER, 64'd999); wr(A_CFG0, 32'h11); wr(A_CTRL, 32'd1);
+      wr(A_DMA, 32'hc0); edges(1); wait_sig(0, 1'b1, 80, ok); chk(ok, "no capture request"); wait_sig(1, 1'b1, 80, ok); chk(ok, "no compare request");
+      @(negedge clk_tmr); force `SAFE_TOP.u_wdt.gen_dma_cnt[0].reg_dma_cnt = fi_v[23:0]; force `SAFE_TOP.u_wdt.gen_dma_cnt[1].reg_dma_cnt = fi_v[23:0]; #0.5;
+      release `SAFE_TOP.u_wdt.gen_dma_cnt[0].reg_dma_cnt; release `SAFE_TOP.u_wdt.gen_dma_cnt[1].reg_dma_cnt;
+      tclk(36); chk(alarm_p === 1'b0, $sformatf("DMA alarm before the limit %h", v[23:0]));
+      want_alarm(9'h040, 16, $sformatf("DMA limit %h", v[23:0]));
+    end
+    reset_all();
+    // The three safety settings with random words. Hypothesis: a stored code or a mask of one of them is
+    // wrong for some value; the code check runs in every clock and the read code in every access.
+    wr(A_WAPB, 32'd0); wr(A_WDMA, 32'd0); alarm_ok = 1'b0;
+    for (int k = 0; k < 120; k++) begin
+      logic [31:0] y [3];
+      y[0] = $urandom & {24'd0, 8'((1 << TB_OUT) - 1)};
+      y[1] = $urandom & 32'h00ff_ffff; y[2] = $urandom & 32'h00ff_ffff;
+      if (k == 0) begin y[1] = 32'h00ff_ffff; y[2] = 32'h00ff_ffff; end
+      if (k > 1) begin y[1][12] = 1'b1; y[2][12] = 1'b1; end    // no limit that this test reaches
+      if (k == 1) begin y[1] = 32'd0; y[2] = 32'd0; end
+      wr(A_SLVL, y[0]); wr(A_WAPB, y[1]); wr(A_WDMA, y[2]);
+      rdc(A_SLVL); chk(rd == y[0], $sformatf("safe level reads %h, expected %h", rd, y[0]));
+      rdc(A_WAPB); chk(rd == y[1], $sformatf("APB limit reads %h, expected %h", rd, y[1]));
+      rdc(A_WDMA); chk(rd == y[2], $sformatf("DMA limit reads %h, expected %h", rd, y[2]));
+    end
+    reset_all();
+  endtask
+  task automatic want_alarm_only(input int max, input string msg);
+    int n;
+    n = 0;
+    while (alarm_p !== 1'b1 && n < max) begin @(posedge clk_tmr); #0.1; n++; end
+    chk(alarm_p === 1'b1, $sformatf("no alarm: %s", msg)); if (alarm_p === 1'b1) fi_detected++;
+  endtask
 `endif
 
   task automatic t_safe(input int n);
     if (TB_ASYNC != 0 && n != 223) skipped = 1'b1;
     else case (n)
-      223: t_safe_id();
-      224: t_legal_random(500, 1);
-      330: t_legal_random(900, 2);
-      331: t_legal_random(300, 77);
+      223, 224, 330, 331: begin job = n; wait (job == 0); end
 `ifdef TB_ASIL_B
-      225: t_dcls_faults();
-      226: t_csr_faults();
-      227: t_rec_faults();
-      228: t_wdt();
-      229: t_bus_codes();
-      230: t_capture_dup();
-      231: t_alarm_out();
-      232: t_inject();
+      225, 226, 227, 228, 229, 230, 231, 232, 332: begin job = n; wait (job == 0); end
 `endif
       default: skipped = 1'b1;
     endcase
     if (fi_placed != 0) $display("  INFO faults placed %0d, alarms seen %0d", fi_placed, fi_detected);
   endtask
+  // One process for each test, see job in tb_timer_top.sv
+  initial forever begin wait (job == 223); t_safe_id(); job = 0; end
+  initial forever begin wait (job == 224); t_legal_random(500, 1); job = 0; end
+  initial forever begin wait (job == 330); t_legal_random(900, 2); job = 0; end
+  initial forever begin wait (job == 331); t_legal_random(300, 77); job = 0; end
+`ifdef TB_ASIL_B
+  initial forever begin wait (job == 225); t_dcls_faults(); job = 0; end
+  initial forever begin wait (job == 226); t_csr_faults(); job = 0; end
+  initial forever begin wait (job == 227); t_rec_faults(); job = 0; end
+  initial forever begin wait (job == 228); t_wdt(); job = 0; end
+  initial forever begin wait (job == 229); t_bus_codes(); job = 0; end
+  initial forever begin wait (job == 230); t_capture_dup(); job = 0; end
+  initial forever begin wait (job == 231); t_alarm_out(); job = 0; end
+  initial forever begin wait (job == 232); t_inject(); job = 0; end
+  initial forever begin wait (job == 332); t_every_bit(); job = 0; end
+`endif

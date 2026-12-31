@@ -3,15 +3,21 @@
  * Author       : Nguyen Quan (user)
  * AI Flow      : VLSIT RTL Generator AI Automation Flow
  * AI Flow Page : https://github.com/nguyenquanicd/VLSIT_RTL_Generator_AI_Model
- * Date         : 2026-12-26
+ * Date         : 2026-12-31
  * Description  : Control of one four-entry FIFO: pointers, flags, occupancy and flush, built
  *                from the two control modules of the common synchronous FIFO. The storage is
  *                outside, in m_vlsit_timer_rec_mem, because the lockstep region of the control
  *                logic contains no storage (SM-04, DEC-053).
+ *                With PARA_FULL_EXACT 1 the full flag falls at the edge of the read that makes
+ *                room (DEC-064, BUG-005); with 0 it falls one clock later.
  */
 `timescale 1ns/1ps
 
 module m_vlsit_timer_fifo_ctrl #(
+  // Parameter Description: Full flag without delay after a read
+  // Parameter values: 0 = the flag falls one clock after the read, 1 = it falls with the read
+  // Parameter unit: none
+  parameter logic [31:0] PARA_FULL_EXACT = 32'd0,
   localparam logic [31:0] LPARA_DEPTH = 32'd4,
   localparam logic [31:0] LPARA_ADDR_W = 32'd2,
   localparam logic [31:0] LPARA_OCC_W = 32'd3,
@@ -47,6 +53,7 @@ module m_vlsit_timer_fifo_ctrl #(
   logic w_pop_accept;
   logic [LPARA_PTR_W-1:0] w_wr_ptr;
   logic [LPARA_PTR_W-1:0] w_rd_ptr;
+  logic [LPARA_PTR_W-1:0] w_rd_ptr_full;
   logic w_rst_req;
   logic w_rst_ack;
   logic [LPARA_OCC_W-1:0] reg_level;
@@ -68,6 +75,11 @@ module m_vlsit_timer_fifo_ctrl #(
   assign o_valid          = ~w_fifo_empty;
   assign o_level          = reg_level;
 
+  // Read pointer for the full flag. The common FIFO loads its flag from this pointer, so a pointer
+  // that already counts the read of this clock gives a flag without delay. No read is accepted
+  // during a flush, so the flush sequence sees the same pointer in both cases.
+  assign w_rd_ptr_full = w_rd_ptr + {{(LPARA_PTR_W - 1){1'b0}}, w_pop_accept & (PARA_FULL_EXACT != 32'd0)};
+
   // Write side: write pointer, full flag and flush sequence
   m_vlsit_sfifo_wr #(
     .PARA_SFIFO_DEPTH      (LPARA_DEPTH),
@@ -86,7 +98,7 @@ module m_vlsit_timer_fifo_ctrl #(
     .o_sw_rst_busy (o_flush_busy),
     .o_req_wr      (w_rst_req),
     .i_ack_rd      (w_rst_ack),
-    .i_rd_ptr      (w_rd_ptr),
+    .i_rd_ptr      (w_rd_ptr_full),
     .o_wr_ptr      (w_wr_ptr),
     .o_mem_wr_en   (o_mem_wr_en),
     .o_mem_wr_addr (o_mem_wr_addr),

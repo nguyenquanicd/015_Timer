@@ -4,7 +4,7 @@
 
 Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, APB, and direct-memory-access request/acknowledge functions.
 
-**Status (2026-12-29, specification v0.29):** Verilator lint gives 0 errors and 19 warnings; they are in the common library and the generated CSR file. The VLSIT rule check gives 0 errors. The directed top-level test passes in eleven configurations, five of them safety builds (407 runs pass, 0 fail, 77 not applicable). With `PARA_ASIL_TARGET` 0 a side-by-side simulation shows no difference from v0.22. A timing estimate with a generated library meets 600 MHz for all three values of `PARA_ASIL_TARGET` with one clock, and for value 0 with two clocks; it has no wires or corners and is not sign-off. The clock and reset crossings were reviewed on the netlist, and the four bugs found are corrected ([overview](spec/VLSIT_TIMER_BUG_REPORT.md)). A commercial CDC or RDC tool, formal, synthesis and timing with a real library, coverage and a fault campaign were not run.
+**Status (2026-12-31, specification v0.30):** Verilator lint gives 0 errors and 19 warnings; they are in the common library and the generated CSR file. The VLSIT rule check gives 0 errors. The top-level test passes in 22 configurations, ten of them safety builds (1,076 runs pass, 0 fail, 178 not applicable). Code coverage after the exclusion list is 100 % for lines, at least 99.79 % for expressions and at least 99.38 % for toggles in each configuration ([result](verification/code_coverage/timer_coverage.md)). With `PARA_ASIL_TARGET` 0 a side-by-side simulation shows no difference from v0.22. A timing estimate of v0.29 with a generated library, not repeated for v0.30, meets 600 MHz for all three values of `PARA_ASIL_TARGET` with one clock, and for value 0 with two clocks; it has no wires or corners and is not sign-off. The clock and reset crossings were reviewed on the netlist, and the four bugs found are corrected ([overview](spec/VLSIT_TIMER_BUG_REPORT.md)). A commercial CDC or RDC tool, formal, synthesis and timing with a real library, functional coverage and a fault campaign were not run.
 
 ## Standard directory structure
 
@@ -41,7 +41,7 @@ Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, 
 
 Configurable timer IP with capture, compare, pulse-width modulation, one-pulse, APB, and direct-memory-access request/acknowledge functions.
 
-**Trạng thái (2026-12-29, đặc tả v0.29):** Verilator lint có 0 lỗi và 19 cảnh báo; các cảnh báo này nằm trong thư viện dùng chung và file CSR sinh tự động. VLSIT rule check có 0 lỗi. Test có hướng ở mức top đạt trong mười một cấu hình, trong đó có năm cấu hình an toàn (407 lượt đạt, 0 lỗi, 77 không áp dụng). Với `PARA_ASIL_TARGET` = 0, mô phỏng song song không thấy khác biệt so với v0.22. Ước lượng timing với thư viện tự sinh đạt 600 MHz cho cả ba giá trị của `PARA_ASIL_TARGET` khi dùng một clock, và cho giá trị 0 khi dùng hai clock; ước lượng này không có dây nối hay corner và không phải sign-off. Clock crossing và reset crossing đã được review trên netlist, bốn lỗi tìm thấy đã được sửa ([tổng hợp](spec/VLSIT_TIMER_BUG_REPORT.md)). Chưa chạy công cụ CDC/RDC thương mại, formal, synthesis và timing với thư viện thật, coverage và chiến dịch tiêm lỗi.
+**Trạng thái (2026-12-31, đặc tả v0.30):** Verilator lint có 0 lỗi và 19 cảnh báo; các cảnh báo này nằm trong thư viện dùng chung và file CSR sinh tự động. VLSIT rule check có 0 lỗi. Test ở mức top đạt trong 22 cấu hình, trong đó có mười cấu hình an toàn (1.076 lượt đạt, 0 lỗi, 178 không áp dụng). Độ phủ mã sau danh sách loại trừ là 100 % cho dòng lệnh, ít nhất 99,79 % cho biểu thức và ít nhất 99,38 % cho toggle ở mỗi cấu hình ([kết quả](verification/code_coverage/timer_coverage.md)). Với `PARA_ASIL_TARGET` = 0, mô phỏng song song không thấy khác biệt so với v0.22. Ước lượng timing của v0.29 với thư viện tự sinh, chưa làm lại cho v0.30, đạt 600 MHz cho cả ba giá trị của `PARA_ASIL_TARGET` khi dùng một clock, và cho giá trị 0 khi dùng hai clock; ước lượng này không có dây nối hay corner và không phải sign-off. Clock crossing và reset crossing đã được review trên netlist, bốn lỗi tìm thấy đã được sửa ([tổng hợp](spec/VLSIT_TIMER_BUG_REPORT.md)). Chưa chạy công cụ CDC/RDC thương mại, formal, synthesis và timing với thư viện thật, functional coverage và chiến dịch tiêm lỗi.
 
 ## Cấu trúc thư mục chuẩn
 
@@ -79,10 +79,11 @@ This folder contains the current Timer hardware design specification and its CSR
 
 | File | Purpose |
 |---|---|
-| `VLSIT_TIMER_HDS.md` | Normative design contract, architecture, CSR programming flow, application benefits, port/clock details, verification plan, assumptions, decisions, and revision history. Current revision: v0.29. It corrects the four bugs of the clock and reset crossing review and adds two reset rules for the SoC. |
+| `VLSIT_TIMER_HDS.md` | Normative design contract, architecture, CSR programming flow, application benefits, port/clock details, verification plan, assumptions, decisions, and revision history. Current revision: v0.30. It corrects BUG-005 (a capture edge right after a read of a full channel FIFO) and adds the code coverage and the corner-case tests. |
 | `m_timer_CSR_async_v0.22.xlsx` | CSR workbook of the generated CSR RTL. `ASYNC_CSR` is the canonical register definition; `CSR` mirrors it for the direct synchronous generator branch. The register map ends at 0x01AC. DMA stream ports are at 0x0200 and 0x0204. |
 | `rtl/` | Timer RTL and the CSR generated by APB-CSR-Generator v3.7; use `rtl/filelist.f`. |
-| `verification/env/` | Top-level test `tb_timer_top.sv` with `run_timer_top.py` (`make verify`), and the DMA block test `verificationtb_timer_dma_reqack.sv` for 32-bit records (`make dma`). |
+| `verification/code_coverage/` | Code coverage of 22 configurations: scripts, result, and the exclusion list with the reason of each entry. |
+| `verification/env/` | Top-level test `tb_timer_top.sv` with the reference model `tb_timer_model.sv` and `run_timer_top.py` (`make verify`), and the DMA block test `verificationtb_timer_dma_reqack.sv` for 32-bit records (`make dma`). |
 | `safety/` | ISO 26262 safety analysis v0.9 for ASIL B and ASIL D: safety specification, FMEDA workbook, protection diagrams and safety manual for the integrator. |
 | `sdc/m_vlsit_timer.sdc` | Constraint template. The default clock period is 1.667 ns (600 MHz). |
 | `spec/figures/` | WaveJSON and rendered timing diagrams referenced by the HDS. |
@@ -141,10 +142,11 @@ Thư mục này chứa đặc tả Timer và workbook CSR. Timer dùng một cou
 
 | Tệp | Mục đích |
 |---|---|
-| `VLSIT_TIMER_HDS.md` | Đặc tả kiến trúc, giao diện, CSR, verification và các quyết định. Phiên bản hiện tại: v0.29, sửa bốn lỗi của đợt review clock/reset crossing và thêm hai quy tắc reset cho SoC. |
+| `VLSIT_TIMER_HDS.md` | Đặc tả kiến trúc, giao diện, CSR, verification và các quyết định. Phiên bản hiện tại: v0.30, sửa BUG-005 (cạnh capture ngay sau khi đọc FIFO kênh đang đầy), thêm độ phủ mã và các test tình huống biên. |
 | `m_timer_CSR_async_v0.22.xlsx` | Workbook CSR của RTL hiện tại; sheet `ASYNC_CSR` là nguồn định nghĩa thanh ghi, `CSR` là bản đồng bộ tương ứng. |
 | `rtl/` | RTL của Timer và CSR sinh bằng APB-CSR-Generator v3.7; dùng `rtl/filelist.f`. |
-| `verification/env/` | Test mức top `tb_timer_top.sv` với `run_timer_top.py` (`make verify`) và test khối DMA cho record 32 bit (`make dma`). |
+| `verification/code_coverage/` | Độ phủ mã của 22 cấu hình: script, kết quả và danh sách loại trừ kèm lý do của từng mục. |
+| `verification/env/` | Test mức top `tb_timer_top.sv` với mô hình tham chiếu `tb_timer_model.sv` và `run_timer_top.py` (`make verify`) và test khối DMA cho record 32 bit (`make dma`). |
 | `safety/` | Phân tích an toàn ISO 26262 v0.9 cho ASIL B và ASIL D: đặc tả an toàn, workbook FMEDA, sơ đồ bảo vệ và safety manual cho người tích hợp. |
 | `sdc/m_vlsit_timer.sdc` | Mẫu ràng buộc timing. Chu kỳ clock mặc định là 1.667 ns (600 MHz). |
 | `spec/figures/`, `research/` | Waveform và tài liệu tham chiếu. |
