@@ -22,7 +22,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 
 | Bug ID | Title | Severity | Classification | Proposed action | Engineer Confirmation | Status |
 |---|---|---|---|---|---|---|
-| BUG-005 | A capture edge is dropped in the clock after a read of a full channel FIFO | Low | RTL defect | Fix RTL | Fix RTL | Fixed - awaiting regression |
+| BUG-005 | A capture edge is dropped in the clock after a read of a full channel FIFO | Low | RTL defect | Fix RTL | Fix RTL | Closed |
 
 ## 2. Summary
 
@@ -35,7 +35,7 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Low | 1 |
 | Pending confirmation | 0 |
 | Engineer confirmed | 1 |
-| Closed | 0 |
+| Closed | 1 |
 
 ## 3. Bugs
 
@@ -65,8 +65,8 @@ Allowed `Status` values: `Open`, `Fixed - awaiting regression`, `Closed`.
 | Engineer Confirmation | Fix RTL |
 | Engineer | Nguyen Quan |
 | Date | 2026-12-31 |
-| Resolution | Corrected in the working tree, not committed: `rtl/m_vlsit_timer_fifo_ctrl.sv` and `rtl/m_vlsit_timer_ctrl.sv` (DEC-064). Before the fix test 50 fails; after it test 50 passes in all 22 configurations, and the full regression with Icarus Verilog gives 1,076 runs pass, 0 fail, 178 not applicable. With `PARA_ASIL_TARGET` 0 a side-by-side simulation with v0.22 shows no difference in 12 runs. The bug closes when the commit is named here. |
-| Status | Fixed - awaiting regression |
+| Resolution | Corrected in commit 211dc2f: `rtl/m_vlsit_timer_fifo_ctrl.sv` and `rtl/m_vlsit_timer_ctrl.sv` (DEC-064). Before the fix test 50 fails; after it test 50 passes in all 22 configurations, and the full regression with Icarus Verilog gives 1,076 runs pass, 0 fail, 178 not applicable. With `PARA_ASIL_TARGET` 0 a side-by-side simulation with v0.22 shows no difference in 12 runs. |
+| Status | Closed |
 
 ## 4. Closing rules
 
